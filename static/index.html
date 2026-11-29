@@ -35,7 +35,7 @@
     }
   </script>
   
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=3">
 </head>
 <body class="min-h-screen flex flex-col antialiased">
 
@@ -100,7 +100,7 @@
         <button onclick="openSlipModalCurrent()" class="btn-classic-primary text-xs flex items-center gap-1.5 shadow-xs">
           <span>🧾</span> <span>Print Slip</span>
         </button>
-        <button onclick="logoutUser()" class="btn-classic-secondary text-xs flex items-center gap-1 shadow-xs">
+        <button type="button" onclick="if(typeof logoutUser==='function'){logoutUser();}else{localStorage.removeItem('kjm_user');localStorage.removeItem('kjm_token');window.location.href='login.html';}" class="btn-classic-secondary text-xs flex items-center gap-1 shadow-xs">
           <span>🚪</span> <span>Logout</span>
         </button>
       </div>
@@ -685,6 +685,6 @@
   <!-- ======================================================================= -->
   <!-- JAVASCRIPT DECISION ENGINE & API BRIDGE                                 -->
   <!-- ======================================================================= -->
-  <script src="app.js"></script>
+  <script src="app.js?v=3"></script>
 </body>
 </html>

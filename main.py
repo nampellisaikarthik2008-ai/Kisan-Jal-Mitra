@@ -502,6 +502,20 @@ if FASTAPI_AVAILABLE:
             return RedirectResponse(url="/static/login.html")
         raise HTTPException(status_code=404, detail="Login page not found")
 
+    @app.get("/login.html", include_in_schema=False)
+    def serve_login_html():
+        login_file = static_dir / "login.html"
+        if login_file.exists():
+            return RedirectResponse(url="/static/login.html")
+        raise HTTPException(status_code=404, detail="Login page not found")
+
+    @app.get("/index.html", include_in_schema=False)
+    def serve_index_html():
+        index_file = static_dir / "index.html"
+        if index_file.exists():
+            return RedirectResponse(url="/static/index.html")
+        raise HTTPException(status_code=404, detail="Dashboard not found")
+
     @app.post("/api/login", summary="Authenticate Farmer or Officer")
     def api_login(req: LoginRequest):
         user = authenticate_user(req.username, req.password)
