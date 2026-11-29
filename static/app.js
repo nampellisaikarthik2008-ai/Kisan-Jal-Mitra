@@ -351,6 +351,21 @@ function toggleSlipModal(show) {
   else modal.classList.add('hidden');
 }
 
+function getCurrentUser() {
+  try {
+    const raw = localStorage.getItem('kjm_user');
+    return raw ? JSON.parse(raw) : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+function logoutUser() {
+  localStorage.removeItem('kjm_user');
+  localStorage.removeItem('kjm_token');
+  window.location.href = 'login.html';
+}
+
 function openSlipModalCurrent() {
   const sm = document.getElementById('input_sm').value;
   const score = parseFloat(document.getElementById('simScore').innerText);
@@ -358,9 +373,13 @@ function openSlipModalCurrent() {
   const act = document.getElementById('simAction').innerText;
   const crop = document.getElementById('simCropSelect').value;
   const vol = document.getElementById('simWaterVol').innerText;
+  const user = getCurrentUser();
+  const plotLabel = (user && user.role === 'farmer' && user.assigned_field_id)
+    ? `${user.assigned_field_id} • ${user.full_name} (${crop})`
+    : `CUSTOM_PLOT (${crop})`;
 
   document.getElementById('slipModalSm').innerText = sm + '%';
-  document.getElementById('slipModalPlot').innerText = `CUSTOM_PLOT (${crop})`;
+  document.getElementById('slipModalPlot').innerText = plotLabel;
   document.getElementById('slipModalPriority').innerText = prio.replace('Priority: ', '');
   document.getElementById('slipModalDetail').innerText = act;
   document.getElementById('slipModalWater').innerText = vol;
@@ -394,9 +413,34 @@ async function checkBackendHealth() {
 
 // Initialize on window load
 window.onload = function() {
+  const user = getCurrentUser();
+  if (!user) {
+    window.location.href = 'login.html';
+    return;
+  }
+
+  const badgeNameEl = document.getElementById('userSessionName');
+  if (badgeNameEl) {
+    badgeNameEl.innerText = user.role === 'officer'
+      ? `${user.full_name} (Officer)`
+      : `${user.full_name} (${user.assigned_field_id})`;
+  }
+
   renderParcels();
+  if (user.role === 'farmer' && user.assigned_field_id) {
+    const ownParcel = SAMPLE_PARCELS.find(p => p.id === user.assigned_field_id);
+    if (ownParcel) {
+      document.getElementById('input_sm').value = ownParcel.sm;
+      document.getElementById('input_temp').value = ownParcel.temp;
+      document.getElementById('input_aeti').value = ownParcel.aeti;
+      document.getElementById('input_pcp').value = ownParcel.pcp || 0.05;
+      document.getElementById('simCropSelect').value = ownParcel.crop;
+      onCropChanged();
+    }
+  }
   runLiveInference();
   renderAuditLogs();
   checkBackendHealth();
   fetchHistoryFromBackend();
+  showToast(`Welcome, ${user.full_name}!`, "👋");
 };

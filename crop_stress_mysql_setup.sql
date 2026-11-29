@@ -62,6 +62,23 @@ VALUES
 ON DUPLICATE KEY UPDATE prediction_id = VALUES(prediction_id);
 
 -- Verify database tables
+CREATE TABLE IF NOT EXISTS users (
+    user_id VARCHAR(50) PRIMARY KEY,
+    full_name VARCHAR(100),
+    username VARCHAR(100) UNIQUE,
+    password_hash VARCHAR(128),
+    role VARCHAR(20),
+    assigned_field_id VARCHAR(50),
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+INSERT INTO users (user_id, full_name, username, password_hash, role, assigned_field_id)
+VALUES
+('USR_FARMER_01', 'Ramesh Kumar', 'FIELD_0001', 'a4b9e3d9371652641f89ef1baf894849ec02c7b2c4a1270f1b13c1938f912f0e', 'farmer', 'FIELD_0001'),
+('USR_OFFICER_01', 'Dr. A. Sharma', 'officer', 'f403d67a94c4844621707a4b5ba4cdf9e9a48e37220aa1754b9e5f4f49817baa', 'officer', 'ALL')
+ON DUPLICATE KEY UPDATE username = VALUES(username);
+
 SHOW TABLES;
 SELECT COUNT(*) AS total_fields FROM fields;
 SELECT COUNT(*) AS total_predictions FROM predictions;
+SELECT COUNT(*) AS total_users FROM users;

@@ -20,6 +20,7 @@ import pickle
 import sqlite3
 import datetime
 import uuid
+import hashlib
 from typing import List, Optional, Dict, Any
 from pathlib import Path
 
@@ -100,8 +101,115 @@ def init_sqlite_db():
         timestamp TEXT
     )
     """)
+    # Table 3: Portal Users (Farmers & Agriculture Officers)
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS users (
+        user_id TEXT PRIMARY KEY,
+        full_name TEXT,
+        username TEXT UNIQUE,
+        password_hash TEXT,
+        role TEXT,
+        assigned_field_id TEXT,
+        created_at TEXT
+    )
+    """)
+
+    # Seed default demo accounts if users table is empty
+    cursor.execute("SELECT COUNT(*) FROM users")
+    if cursor.fetchone()[0] == 0:
+        now_iso = datetime.datetime.now().isoformat()
+        demo_users = [
+            ("USR_FARMER_01", "Ramesh Kumar", "FIELD_0001", hash_password("kisan123"), "farmer", "FIELD_0001", now_iso),
+            ("USR_OFFICER_01", "Dr. A. Sharma", "officer", hash_password("admin123"), "officer", "ALL", now_iso),
+        ]
+        cursor.executemany(
+            "INSERT INTO users (user_id, full_name, username, password_hash, role, assigned_field_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            demo_users
+        )
+
     conn.commit()
     conn.close()
+
+
+def hash_password(password: str) -> str:
+    """Hashes a password with SHA-256 and a static project salt."""
+    salted = f"kjm_ps19_salt::{password}".encode("utf-8")
+    return hashlib.sha256(salted).hexdigest()
+
+
+def authenticate_user(username: str, password: str) -> Optional[Dict[str, Any]]:
+    """Verifies user credentials against MySQL or SQLite."""
+    pw_hash = hash_password(password)
+    uname = username.strip()
+    if DB_BACKEND == "mysql":
+        try:
+            import pymysql
+            conn = pymysql.connect(
+                host=MYSQL_HOST, user=MYSQL_USER, password=MYSQL_PASSWORD,
+                database=MYSQL_DATABASE, cursorclass=pymysql.cursors.DictCursor
+            )
+            with conn.cursor() as cursor:
+                cursor.execute(
+                    "SELECT user_id, full_name, username, role, assigned_field_id FROM users WHERE LOWER(username)=LOWER(%s) AND password_hash=%s",
+                    (uname, pw_hash)
+                )
+                row = cursor.fetchone()
+            conn.close()
+            if row:
+                return row
+        except Exception as err:
+            print(f"[Auth Warning] MySQL auth failed ({err}), falling back to SQLite.")
+
+    conn = sqlite3.connect(DB_FILE)
+    conn.row_factory = sqlite3.Row
+    cursor = conn.cursor()
+    cursor.execute(
+        "SELECT user_id, full_name, username, role, assigned_field_id FROM users WHERE LOWER(username)=LOWER(?) AND password_hash=?",
+        (uname, pw_hash)
+    )
+    row = cursor.fetchone()
+    conn.close()
+    return dict(row) if row else None
+
+
+def register_user(full_name: str, username: str, password: str, role: str = "farmer", assigned_field_id: str = "FIELD_0001") -> Dict[str, Any]:
+    """Registers a new portal user into SQLite (and MySQL if configured)."""
+    uid = f"USR_{uuid.uuid4().hex[:8].upper()}"
+    pw_hash = hash_password(password)
+    now_iso = datetime.datetime.now().isoformat()
+    uname = username.strip()
+
+    if DB_BACKEND == "mysql":
+        try:
+            import pymysql
+            conn = pymysql.connect(
+                host=MYSQL_HOST, user=MYSQL_USER, password=MYSQL_PASSWORD,
+                database=MYSQL_DATABASE, autocommit=True
+            )
+            with conn.cursor() as cursor:
+                cursor.execute(
+                    "INSERT INTO users (user_id, full_name, username, password_hash, role, assigned_field_id, created_at) VALUES (%s, %s, %s, %s, %s, %s, %s)",
+                    (uid, full_name, uname, pw_hash, role, assigned_field_id, now_iso)
+                )
+            conn.close()
+        except Exception as err:
+            print(f"[Auth Warning] MySQL register failed ({err}), falling back to SQLite.")
+
+    conn = sqlite3.connect(DB_FILE)
+    cursor = conn.cursor()
+    cursor.execute(
+        "INSERT INTO users (user_id, full_name, username, password_hash, role, assigned_field_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+        (uid, full_name, uname, pw_hash, role, assigned_field_id, now_iso)
+    )
+    conn.commit()
+    conn.close()
+    return {
+        "user_id": uid,
+        "full_name": full_name,
+        "username": uname,
+        "role": role,
+        "assigned_field_id": assigned_field_id
+    }
 
 # Initialize DB on load
 init_sqlite_db()
@@ -312,6 +420,18 @@ if FASTAPI_AVAILABLE:
         wapor_npp_gc_m2_day: float = Field(..., example=3.37)
         crop_critical_sm: float = Field(..., example=32.0)
 
+    class LoginRequest(BaseModel):
+        username: str = Field(..., example="FIELD_0001")
+        password: str = Field(..., example="kisan123")
+        role: Optional[str] = Field(None, example="farmer")
+
+    class RegisterRequest(BaseModel):
+        full_name: str = Field(..., example="Suresh Patel")
+        username: str = Field(..., example="FIELD_0015")
+        password: str = Field(..., example="kisan123")
+        role: Optional[str] = Field("farmer", example="farmer")
+        assigned_field_id: Optional[str] = Field("FIELD_0001", example="FIELD_0015")
+
 
 # ==============================================================================
 # 4. FASTAPI APPLICATION SETUP & ROUTING
@@ -374,6 +494,47 @@ if FASTAPI_AVAILABLE:
         if index_file.exists():
             return RedirectResponse(url="/static/index.html")
         raise HTTPException(status_code=404, detail="Dashboard not found")
+
+    @app.get("/login", response_class=HTMLResponse, summary="Portal Login Page")
+    def serve_login():
+        login_file = static_dir / "login.html"
+        if login_file.exists():
+            return RedirectResponse(url="/static/login.html")
+        raise HTTPException(status_code=404, detail="Login page not found")
+
+    @app.post("/api/login", summary="Authenticate Farmer or Officer")
+    def api_login(req: LoginRequest):
+        user = authenticate_user(req.username, req.password)
+        if not user:
+            raise HTTPException(status_code=401, detail="Invalid username/Plot ID or password.")
+        if req.role and user.get("role") != req.role:
+            raise HTTPException(status_code=403, detail=f"Account is registered as '{user.get('role')}', not '{req.role}'.")
+        return {
+            "status": "SUCCESS",
+            "token": f"kjm_tok_{uuid.uuid4().hex[:16]}",
+            "user": user
+        }
+
+    @app.post("/api/register", summary="Register New Farmer or Officer Account")
+    def api_register(req: RegisterRequest):
+        try:
+            user = register_user(
+                full_name=req.full_name,
+                username=req.username,
+                password=req.password,
+                role=req.role or "farmer",
+                assigned_field_id=req.assigned_field_id or req.username
+            )
+            return {
+                "status": "SUCCESS",
+                "message": "Account registered successfully.",
+                "token": f"kjm_tok_{uuid.uuid4().hex[:16]}",
+                "user": user
+            }
+        except sqlite3.IntegrityError:
+            raise HTTPException(status_code=400, detail="Username or Plot ID already exists.")
+        except Exception as exc:
+            raise HTTPException(status_code=500, detail=str(exc))
 
     # --------------------------------------------------------------------------
     # CHECKPOINT 1: Health Check & System Status
@@ -880,6 +1041,24 @@ if __name__ == "__main__":
                         "field_id": payload.get("field_id"),
                         "timestamp": now_str
                     })
+                elif path == "/api/login":
+                    user = authenticate_user(payload.get("username", ""), payload.get("password", ""))
+                    if not user:
+                        self._send_json({"detail": "Invalid username/Plot ID or password."}, code=401)
+                    else:
+                        self._send_json({"status": "SUCCESS", "token": f"kjm_tok_{uuid.uuid4().hex[:16]}", "user": user})
+                elif path == "/api/register":
+                    try:
+                        user = register_user(
+                            full_name=payload.get("full_name", "Farmer"),
+                            username=payload.get("username", ""),
+                            password=payload.get("password", ""),
+                            role=payload.get("role", "farmer"),
+                            assigned_field_id=payload.get("assigned_field_id", "FIELD_0001")
+                        )
+                        self._send_json({"status": "SUCCESS", "token": f"kjm_tok_{uuid.uuid4().hex[:16]}", "user": user})
+                    except Exception as exc:
+                        self._send_json({"detail": str(exc)}, code=400)
                 else:
                     self.send_response(404)
                     self.end_headers()
