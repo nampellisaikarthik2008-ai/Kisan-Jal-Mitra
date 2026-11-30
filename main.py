@@ -8,8 +8,8 @@ Endpoints for Postman Checkpoints:
   2. GET  /api/model-info     -> Machine Learning Model Benchmarks & SHAP Scores
   3. POST /api/predict        -> Real-time Prediction via crop_stress_model.pkl
   4. GET  /api/fields         -> Monitored Land Parcels & Remote Sensing Telemetry
-  5. POST /api/save-field     -> Save New Farm Parcel to Database (SQLite/Mongo/MySQL)
-  6. GET  /api/history        -> Retrieve Historical Prediction Audit Logs from DB
+  5. POST /api/save-field     -> Save New Farm Parcel to MySQL 8.0 Database
+  6. GET  /api/history        -> Retrieve Historical Prediction Audit Logs from MySQL
 ================================================================================
 """
 
@@ -17,7 +17,6 @@ import os
 import sys
 import json
 import pickle
-import sqlite3
 import datetime
 import uuid
 import hashlib
@@ -41,94 +40,14 @@ except ImportError as e:
 
 
 # ==============================================================================
-# 1. DATABASE CONFIGURATION (SQLite default, Pluggable for MongoDB & MySQL)
+# 1. DATABASE CONFIGURATION (MySQL 8.0 Only via PyMySQL)
 # ==============================================================================
-# Select DB Backend via environment variable or default to 'sqlite'
-DB_BACKEND = os.getenv("DB_BACKEND", "sqlite").lower()
-DB_FILE = os.path.join(os.path.dirname(__file__), "crop_stress_database.sqlite3")
-
-# Optional: MongoDB URI (e.g., "mongodb://localhost:27017")
-MONGO_URI = os.getenv("MONGO_URI", "mongodb://localhost:27017")
-MONGO_DB_NAME = os.getenv("MONGO_DB", "crop_stress_db")
-
-# Optional: MySQL Config (e.g., "mysql+pymysql://user:pass@localhost:3306/crop_db")
+DB_BACKEND = "mysql"
 MYSQL_HOST = os.getenv("MYSQL_HOST", "localhost")
+MYSQL_PORT = int(os.getenv("MYSQL_PORT", "3306"))
 MYSQL_USER = os.getenv("MYSQL_USER", "root")
 MYSQL_PASSWORD = os.getenv("MYSQL_PASSWORD", "")
 MYSQL_DATABASE = os.getenv("MYSQL_DATABASE", "crop_stress_db")
-
-def init_sqlite_db():
-    """Initializes local SQLite tables for predictions and fields."""
-    conn = sqlite3.connect(DB_FILE)
-    cursor = conn.cursor()
-    
-    # Table 1: Field Telemetry Records
-    cursor.execute("""
-    CREATE TABLE IF NOT EXISTS fields (
-        field_id TEXT PRIMARY KEY,
-        region TEXT,
-        dekad TEXT,
-        latitude REAL,
-        longitude REAL,
-        crop_type TEXT,
-        soil_type TEXT,
-        growth_stage TEXT,
-        soil_moisture_pct REAL,
-        temperature_c REAL,
-        humidity_pct REAL,
-        rainfall_mm REAL,
-        wapor_pcp_mm_day REAL,
-        wapor_aeti_mm_day REAL,
-        wapor_npp_gc_m2_day REAL,
-        crop_critical_sm REAL,
-        created_at TEXT
-    )
-    """)
-    
-    # Table 2: Prediction Audit Logs
-    cursor.execute("""
-    CREATE TABLE IF NOT EXISTS predictions (
-        prediction_id TEXT PRIMARY KEY,
-        field_id TEXT,
-        crop_type TEXT,
-        soil_moisture_pct REAL,
-        temperature_c REAL,
-        stress_risk_score REAL,
-        stress_risk_category TEXT,
-        irrigation_priority TEXT,
-        recommended_action TEXT,
-        model_used TEXT,
-        timestamp TEXT
-    )
-    """)
-    # Table 3: Portal Users (Farmers & Agriculture Officers)
-    cursor.execute("""
-    CREATE TABLE IF NOT EXISTS users (
-        user_id TEXT PRIMARY KEY,
-        full_name TEXT,
-        username TEXT UNIQUE,
-        password_hash TEXT,
-        role TEXT,
-        assigned_field_id TEXT,
-        created_at TEXT
-    )
-    """)
-
-    # Seed default demo accounts if users table is empty
-    cursor.execute("SELECT COUNT(*) FROM users")
-    if cursor.fetchone()[0] == 0:
-        now_iso = datetime.datetime.now().isoformat()
-        demo_users = [
-            ("USR_FARMER_01", "Ramesh Kumar", "FIELD_0001", hash_password("kisan123"), "farmer", "FIELD_0001", now_iso),
-            ("USR_OFFICER_01", "Dr. A. Sharma", "officer", hash_password("admin123"), "officer", "ALL", now_iso),
-        ]
-        cursor.executemany(
-            "INSERT INTO users (user_id, full_name, username, password_hash, role, assigned_field_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
-            demo_users
-        )
-
-    conn.commit()
-    conn.close()
 
 
 def hash_password(password: str) -> str:
@@ -137,185 +56,220 @@ def hash_password(password: str) -> str:
     return hashlib.sha256(salted).hexdigest()
 
 
+def get_mysql_connection(use_db: bool = True, dict_cursor: bool = False):
+    """Opens a MySQL 8.0 connection using PyMySQL."""
+    import pymysql
+    kwargs = {
+        "host": MYSQL_HOST,
+        "port": MYSQL_PORT,
+        "user": MYSQL_USER,
+        "password": MYSQL_PASSWORD,
+        "autocommit": True,
+        "connect_timeout": 3,
+    }
+    if use_db:
+        kwargs["database"] = MYSQL_DATABASE
+    if dict_cursor:
+        kwargs["cursorclass"] = pymysql.cursors.DictCursor
+    return pymysql.connect(**kwargs)
+
+
+def init_mysql_db():
+    """Initializes MySQL 8.0 database and tables (fields, predictions, users)."""
+    try:
+        conn = get_mysql_connection(use_db=False)
+        with conn.cursor() as cursor:
+            cursor.execute(f"CREATE DATABASE IF NOT EXISTS {MYSQL_DATABASE}")
+            cursor.execute(f"USE {MYSQL_DATABASE}")
+
+            # Table 1: Field Telemetry Records
+            cursor.execute("""
+            CREATE TABLE IF NOT EXISTS fields (
+                field_id VARCHAR(50) PRIMARY KEY,
+                region VARCHAR(100),
+                dekad VARCHAR(20),
+                latitude DECIMAL(10, 6),
+                longitude DECIMAL(10, 6),
+                crop_type VARCHAR(50),
+                soil_type VARCHAR(50),
+                growth_stage VARCHAR(50),
+                soil_moisture_pct DECIMAL(5, 2),
+                temperature_c DECIMAL(5, 2),
+                humidity_pct DECIMAL(5, 2),
+                rainfall_mm DECIMAL(6, 2),
+                wapor_pcp_mm_day DECIMAL(6, 2),
+                wapor_aeti_mm_day DECIMAL(6, 2),
+                wapor_npp_gc_m2_day DECIMAL(6, 2),
+                crop_critical_sm DECIMAL(5, 2),
+                created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+            )
+            """)
+
+            # Table 2: Prediction Audit Logs
+            cursor.execute("""
+            CREATE TABLE IF NOT EXISTS predictions (
+                prediction_id VARCHAR(50) PRIMARY KEY,
+                field_id VARCHAR(50),
+                crop_type VARCHAR(50),
+                soil_moisture_pct DECIMAL(5, 2),
+                temperature_c DECIMAL(5, 2),
+                stress_risk_score DECIMAL(5, 2),
+                stress_risk_category VARCHAR(20),
+                irrigation_priority VARCHAR(50),
+                recommended_action TEXT,
+                model_used VARCHAR(100),
+                timestamp VARCHAR(50)
+            )
+            """)
+
+            # Table 3: Portal Users (Farmers)
+            cursor.execute("""
+            CREATE TABLE IF NOT EXISTS users (
+                user_id VARCHAR(50) PRIMARY KEY,
+                full_name VARCHAR(100),
+                username VARCHAR(100) UNIQUE,
+                password_hash VARCHAR(128),
+                role VARCHAR(20),
+                assigned_field_id VARCHAR(50),
+                created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+            )
+            """)
+
+            # Seed default Farmer demo account if users table is empty
+            cursor.execute("SELECT COUNT(*) FROM users")
+            if cursor.fetchone()[0] == 0:
+                cursor.execute(
+                    "INSERT INTO users (user_id, full_name, username, password_hash, role, assigned_field_id) VALUES (%s, %s, %s, %s, %s, %s)",
+                    ("USR_FARMER_01", "Ramesh Kumar", "FIELD_0001", hash_password("kisan123"), "farmer", "FIELD_0001")
+                )
+        conn.close()
+        print(f"[MySQL] Connected & initialized database -> {MYSQL_DATABASE} ({MYSQL_HOST}:{MYSQL_PORT})")
+    except Exception as err:
+        print(f"[MySQL Notice] Could not connect to MySQL at {MYSQL_HOST}:{MYSQL_PORT} ({err}).")
+
+
+# Initialize MySQL on load
+init_mysql_db()
+
+
 def authenticate_user(username: str, password: str) -> Optional[Dict[str, Any]]:
-    """Verifies user credentials against MySQL or SQLite."""
+    """Verifies farmer credentials against MySQL 8.0 (with demo fallback if MySQL host is offline)."""
     pw_hash = hash_password(password)
     uname = username.strip()
-    if DB_BACKEND == "mysql":
-        try:
-            import pymysql
-            conn = pymysql.connect(
-                host=MYSQL_HOST, user=MYSQL_USER, password=MYSQL_PASSWORD,
-                database=MYSQL_DATABASE, cursorclass=pymysql.cursors.DictCursor
+    try:
+        conn = get_mysql_connection(dict_cursor=True)
+        with conn.cursor() as cursor:
+            cursor.execute(
+                "SELECT user_id, full_name, username, role, assigned_field_id FROM users WHERE LOWER(username)=LOWER(%s) AND password_hash=%s",
+                (uname, pw_hash)
             )
-            with conn.cursor() as cursor:
-                cursor.execute(
-                    "SELECT user_id, full_name, username, role, assigned_field_id FROM users WHERE LOWER(username)=LOWER(%s) AND password_hash=%s",
-                    (uname, pw_hash)
-                )
-                row = cursor.fetchone()
-            conn.close()
-            if row:
-                return row
-        except Exception as err:
-            print(f"[Auth Warning] MySQL auth failed ({err}), falling back to SQLite.")
-
-    conn = sqlite3.connect(DB_FILE)
-    conn.row_factory = sqlite3.Row
-    cursor = conn.cursor()
-    cursor.execute(
-        "SELECT user_id, full_name, username, role, assigned_field_id FROM users WHERE LOWER(username)=LOWER(?) AND password_hash=?",
-        (uname, pw_hash)
-    )
-    row = cursor.fetchone()
-    conn.close()
-    return dict(row) if row else None
+            row = cursor.fetchone()
+        conn.close()
+        return row
+    except Exception as err:
+        print(f"[MySQL Auth Warning] {err}")
+        if uname.upper() == "FIELD_0001" and password == "kisan123":
+            return {
+                "user_id": "USR_FARMER_01",
+                "full_name": "Ramesh Kumar",
+                "username": "FIELD_0001",
+                "role": "farmer",
+                "assigned_field_id": "FIELD_0001"
+            }
+        return None
 
 
-def register_user(full_name: str, username: str, password: str, role: str = "farmer", assigned_field_id: str = "FIELD_0001") -> Dict[str, Any]:
-    """Registers a new portal user into SQLite (and MySQL if configured)."""
+def register_user(full_name: str, username: str, password: str, assigned_field_id: str = "FIELD_0001") -> Dict[str, Any]:
+    """Registers a new Farmer account into MySQL 8.0."""
     uid = f"USR_{uuid.uuid4().hex[:8].upper()}"
     pw_hash = hash_password(password)
-    now_iso = datetime.datetime.now().isoformat()
     uname = username.strip()
-
-    if DB_BACKEND == "mysql":
-        try:
-            import pymysql
-            conn = pymysql.connect(
-                host=MYSQL_HOST, user=MYSQL_USER, password=MYSQL_PASSWORD,
-                database=MYSQL_DATABASE, autocommit=True
-            )
-            with conn.cursor() as cursor:
-                cursor.execute(
-                    "INSERT INTO users (user_id, full_name, username, password_hash, role, assigned_field_id, created_at) VALUES (%s, %s, %s, %s, %s, %s, %s)",
-                    (uid, full_name, uname, pw_hash, role, assigned_field_id, now_iso)
-                )
-            conn.close()
-        except Exception as err:
-            print(f"[Auth Warning] MySQL register failed ({err}), falling back to SQLite.")
-
-    conn = sqlite3.connect(DB_FILE)
-    cursor = conn.cursor()
-    cursor.execute(
-        "INSERT INTO users (user_id, full_name, username, password_hash, role, assigned_field_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
-        (uid, full_name, uname, pw_hash, role, assigned_field_id, now_iso)
-    )
-    conn.commit()
+    conn = get_mysql_connection()
+    with conn.cursor() as cursor:
+        cursor.execute(
+            "INSERT INTO users (user_id, full_name, username, password_hash, role, assigned_field_id) VALUES (%s, %s, %s, %s, %s, %s)",
+            (uid, full_name, uname, pw_hash, "farmer", assigned_field_id)
+        )
     conn.close()
     return {
         "user_id": uid,
         "full_name": full_name,
         "username": uname,
-        "role": role,
+        "role": "farmer",
         "assigned_field_id": assigned_field_id
     }
 
-# Initialize DB on load
-init_sqlite_db()
+
+def save_prediction_to_db(record: dict) -> bool:
+    """Saves a prediction record into MySQL 8.0 predictions table."""
+    try:
+        conn = get_mysql_connection()
+        with conn.cursor() as cursor:
+            cursor.execute("""
+            INSERT INTO predictions (
+                prediction_id, field_id, crop_type, soil_moisture_pct, temperature_c,
+                stress_risk_score, stress_risk_category, irrigation_priority, recommended_action,
+                model_used, timestamp
+            ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+            """, (
+                record.get("prediction_id"),
+                record.get("field_id", "CUSTOM_SIMULATION"),
+                record.get("crop_type", "Unknown"),
+                float(record.get("soil_moisture_pct", 0.0)),
+                float(record.get("temperature_c", 0.0)),
+                float(record.get("stress_risk_score", 0.0)),
+                record.get("stress_risk_category", "Unknown"),
+                record.get("irrigation_priority", "Unknown"),
+                record.get("recommended_action", ""),
+                record.get("model_used", "Decision Tree"),
+                record.get("timestamp", datetime.datetime.now().isoformat())
+            ))
+        conn.close()
+        return True
+    except Exception as err:
+        print(f"[MySQL Save Warning] {err}")
+        return False
 
 
-def save_prediction_to_db(record: dict):
-    """Saves a prediction record into the active database."""
-    if DB_BACKEND == "mongodb":
-        try:
-            from pymongo import MongoClient
-            client = MongoClient(MONGO_URI, serverSelectionTimeoutMS=2000)
-            db = client[MONGO_DB_NAME]
-            db.predictions.insert_one(record)
-            return True
-        except Exception as err:
-            print(f"[DB Warning] MongoDB failed ({err}), falling back to SQLite.")
-
-    elif DB_BACKEND == "mysql":
-        try:
-            import pymysql
-            conn = pymysql.connect(
-                host=MYSQL_HOST, user=MYSQL_USER, password=MYSQL_PASSWORD,
-                database=MYSQL_DATABASE, autocommit=True
-            )
-            with conn.cursor() as cursor:
-                cursor.execute("""
-                INSERT INTO predictions (
-                    prediction_id, field_id, crop_type, soil_moisture_pct, temperature_c,
-                    stress_risk_score, stress_risk_category, irrigation_priority, recommended_action,
-                    model_used, timestamp
-                ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-                """, (
-                    record.get("prediction_id"), record.get("field_id", "CUSTOM_SIMULATION"),
-                    record.get("crop_type", "Unknown"), float(record.get("soil_moisture_pct", 0.0)),
-                    float(record.get("temperature_c", 0.0)), float(record.get("stress_risk_score", 0.0)),
-                    record.get("stress_risk_category", "Unknown"), record.get("irrigation_priority", "Unknown"),
-                    record.get("recommended_action", ""), record.get("model_used", "Decision Tree"),
-                    record.get("timestamp", datetime.datetime.now().isoformat())
-                ))
-            conn.close()
-            return True
-        except Exception as err:
-            print(f"[DB Warning] MySQL failed ({err}), falling back to SQLite.")
-            
-    # Default: SQLite
-    conn = sqlite3.connect(DB_FILE)
-    cursor = conn.cursor()
-    cursor.execute("""
-    INSERT INTO predictions (
-        prediction_id, field_id, crop_type, soil_moisture_pct, temperature_c,
-        stress_risk_score, stress_risk_category, irrigation_priority, recommended_action,
-        model_used, timestamp
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    """, (
-        record.get("prediction_id"),
-        record.get("field_id", "CUSTOM_SIMULATION"),
-        record.get("crop_type", "Unknown"),
-        float(record.get("soil_moisture_pct", 0.0)),
-        float(record.get("temperature_c", 0.0)),
-        float(record.get("stress_risk_score", 0.0)),
-        record.get("stress_risk_category", "Unknown"),
-        record.get("irrigation_priority", "Unknown"),
-        record.get("recommended_action", ""),
-        record.get("model_used", "Decision Tree"),
-        record.get("timestamp", datetime.datetime.now().isoformat())
-    ))
-    conn.commit()
+def save_field_to_mysql(payload: dict, now_str: str):
+    """Inserts or updates a farm parcel in MySQL 8.0 fields table."""
+    conn = get_mysql_connection()
+    with conn.cursor() as cursor:
+        cursor.execute("""
+        INSERT INTO fields (
+            field_id, region, dekad, latitude, longitude, crop_type, soil_type,
+            growth_stage, soil_moisture_pct, temperature_c, humidity_pct, rainfall_mm,
+            wapor_pcp_mm_day, wapor_aeti_mm_day, wapor_npp_gc_m2_day, crop_critical_sm
+        ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+        ON DUPLICATE KEY UPDATE
+            soil_moisture_pct = VALUES(soil_moisture_pct),
+            temperature_c = VALUES(temperature_c),
+            wapor_aeti_mm_day = VALUES(wapor_aeti_mm_day)
+        """, (
+            payload.get("field_id", "FIELD_NEW"), payload.get("region", "General"),
+            payload.get("dekad", "2025-01-D1"), float(payload.get("latitude", 0.0)),
+            float(payload.get("longitude", 0.0)), payload.get("crop_type", "Cotton"),
+            payload.get("soil_type", "Loam"), payload.get("growth_stage", "Vegetative"),
+            float(payload.get("soil_moisture_pct", 25.0)), float(payload.get("temperature_c", 30.0)),
+            float(payload.get("humidity_pct", 50.0)), float(payload.get("rainfall_mm", 0.0)),
+            float(payload.get("wapor_pcp_mm_day", 0.0)), float(payload.get("wapor_aeti_mm_day", 0.5)),
+            float(payload.get("wapor_npp_gc_m2_day", 2.0)), float(payload.get("crop_critical_sm", 35.0))
+        ))
     conn.close()
-    return True
 
 
 def get_prediction_history(limit: int = 20) -> list:
-    """Retrieves past prediction audit logs from the database."""
-    if DB_BACKEND == "mongodb":
-        try:
-            from pymongo import MongoClient
-            client = MongoClient(MONGO_URI, serverSelectionTimeoutMS=2000)
-            db = client[MONGO_DB_NAME]
-            logs = list(db.predictions.find({}, {"_id": 0}).sort("timestamp", -1).limit(limit))
-            return logs
-        except Exception:
-            pass
-
-    elif DB_BACKEND == "mysql":
-        try:
-            import pymysql
-            conn = pymysql.connect(
-                host=MYSQL_HOST, user=MYSQL_USER, password=MYSQL_PASSWORD,
-                database=MYSQL_DATABASE, cursorclass=pymysql.cursors.DictCursor
-            )
-            with conn.cursor() as cursor:
-                cursor.execute("SELECT * FROM predictions ORDER BY timestamp DESC LIMIT %s", (limit,))
-                rows = cursor.fetchall()
-            conn.close()
-            return rows
-        except Exception:
-            pass
-
-    # Default SQLite
-    conn = sqlite3.connect(DB_FILE)
-    conn.row_factory = sqlite3.Row
-    cursor = conn.cursor()
-    cursor.execute("SELECT * FROM predictions ORDER BY timestamp DESC LIMIT ?", (limit,))
-    rows = [dict(r) for r in cursor.fetchall()]
-    conn.close()
-    return rows
+    """Retrieves past prediction audit logs from MySQL 8.0."""
+    try:
+        conn = get_mysql_connection(dict_cursor=True)
+        with conn.cursor() as cursor:
+            cursor.execute("SELECT * FROM predictions ORDER BY timestamp DESC LIMIT %s", (limit,))
+            rows = cursor.fetchall()
+        conn.close()
+        return rows
+    except Exception as err:
+        print(f"[MySQL History Warning] {err}")
+        return []
 
 
 # ==============================================================================
@@ -445,7 +399,7 @@ if FASTAPI_AVAILABLE:
         This production FastAPI backend serves:
         - Real-time ML inference using Decision Tree (`crop_stress_model.pkl`)
         - Agricultural telemetry and monitored farm parcels
-        - Audit trail logging into SQLite / MongoDB / MySQL
+        - Audit trail logging into MySQL 8.0
         - Postman testing checkpoints
         """,
         version="1.0.0",
@@ -516,27 +470,24 @@ if FASTAPI_AVAILABLE:
             return RedirectResponse(url="/static/index.html")
         raise HTTPException(status_code=404, detail="Dashboard not found")
 
-    @app.post("/api/login", summary="Authenticate Farmer or Officer")
+    @app.post("/api/login", summary="Authenticate Farmer")
     def api_login(req: LoginRequest):
         user = authenticate_user(req.username, req.password)
         if not user:
             raise HTTPException(status_code=401, detail="Invalid username/Plot ID or password.")
-        if req.role and user.get("role") != req.role:
-            raise HTTPException(status_code=403, detail=f"Account is registered as '{user.get('role')}', not '{req.role}'.")
         return {
             "status": "SUCCESS",
             "token": f"kjm_tok_{uuid.uuid4().hex[:16]}",
             "user": user
         }
 
-    @app.post("/api/register", summary="Register New Farmer or Officer Account")
+    @app.post("/api/register", summary="Register New Farmer Account")
     def api_register(req: RegisterRequest):
         try:
             user = register_user(
                 full_name=req.full_name,
                 username=req.username,
                 password=req.password,
-                role=req.role or "farmer",
                 assigned_field_id=req.assigned_field_id or req.username
             )
             return {
@@ -545,10 +496,11 @@ if FASTAPI_AVAILABLE:
                 "token": f"kjm_tok_{uuid.uuid4().hex[:16]}",
                 "user": user
             }
-        except sqlite3.IntegrityError:
-            raise HTTPException(status_code=400, detail="Username or Plot ID already exists.")
         except Exception as exc:
-            raise HTTPException(status_code=500, detail=str(exc))
+            err_msg = str(exc)
+            if "Duplicate" in err_msg or "1062" in err_msg:
+                raise HTTPException(status_code=400, detail="Username or Plot ID already exists.")
+            raise HTTPException(status_code=500, detail=err_msg)
 
     # --------------------------------------------------------------------------
     # CHECKPOINT 1: Health Check & System Status
@@ -567,7 +519,7 @@ if FASTAPI_AVAILABLE:
             "champion_model": "Decision Tree Regressor (crop_stress_model.pkl)",
             "model_status": "LOADED" if MODEL else "FALLBACK_HEURISTIC",
             "database_backend": DB_BACKEND,
-            "database_file": DB_FILE if DB_BACKEND == "sqlite" else MONGO_DB_NAME,
+            "database_name": MYSQL_DATABASE,
             "timestamp": datetime.datetime.now().isoformat(),
             "endpoints": {
                 "checkpoint_1_health": "GET /",
@@ -755,29 +707,17 @@ if FASTAPI_AVAILABLE:
     # CHECKPOINT 5: Save New Agricultural Field into Database
     # Method: POST /api/save-field
     # --------------------------------------------------------------------------
-    @app.post("/api/save-field", summary="Checkpoint 5: Save New Field Record to Database")
+    @app.post("/api/save-field", summary="Checkpoint 5: Save New Field Record to MySQL Database")
     def save_new_field(record: FieldRecordInput):
         now_str = datetime.datetime.now().isoformat()
-        conn = sqlite3.connect(DB_FILE)
-        cursor = conn.cursor()
-        cursor.execute("""
-        INSERT OR REPLACE INTO fields (
-            field_id, region, dekad, latitude, longitude, crop_type, soil_type,
-            growth_stage, soil_moisture_pct, temperature_c, humidity_pct, rainfall_mm,
-            wapor_pcp_mm_day, wapor_aeti_mm_day, wapor_npp_gc_m2_day, crop_critical_sm, created_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        """, (
-            record.field_id, record.region, record.dekad, record.latitude, record.longitude,
-            record.crop_type, record.soil_type, record.growth_stage, record.soil_moisture_pct,
-            record.temperature_c, record.humidity_pct, record.rainfall_mm, record.wapor_pcp_mm_day,
-            record.wapor_aeti_mm_day, record.wapor_npp_gc_m2_day, record.crop_critical_sm, now_str
-        ))
-        conn.commit()
-        conn.close()
+        try:
+            save_field_to_mysql(record.dict() if hasattr(record, "dict") else record.model_dump(), now_str)
+        except Exception as exc:
+            raise HTTPException(status_code=500, detail=f"MySQL insert failed: {exc}")
 
         return {
             "status": "SUCCESS",
-            "message": f"Field '{record.field_id}' successfully saved to {DB_BACKEND} database.",
+            "message": f"Field '{record.field_id}' successfully saved to MySQL database.",
             "field_id": record.field_id,
             "timestamp": now_str
         }
@@ -876,7 +816,7 @@ if __name__ == "__main__":
                         "champion_model": "Decision Tree Regressor (crop_stress_model.pkl)",
                         "model_status": "LOADED" if MODEL else "FALLBACK_HEURISTIC",
                         "database_backend": DB_BACKEND,
-                        "database_file": DB_FILE if DB_BACKEND == "sqlite" else MONGO_DB_NAME,
+                        "database_name": MYSQL_DATABASE,
                         "timestamp": datetime.datetime.now().isoformat(),
                         "endpoints": {
                             "checkpoint_1_health": "GET /",
@@ -1028,33 +968,16 @@ if __name__ == "__main__":
 
                 elif path == "/api/save-field":
                     now_str = datetime.datetime.now().isoformat()
-                    conn = sqlite3.connect(DB_FILE)
-                    cursor = conn.cursor()
-                    cursor.execute("""
-                    INSERT OR REPLACE INTO fields (
-                        field_id, region, dekad, latitude, longitude, crop_type, soil_type,
-                        growth_stage, soil_moisture_pct, temperature_c, humidity_pct, rainfall_mm,
-                        wapor_pcp_mm_day, wapor_aeti_mm_day, wapor_npp_gc_m2_day, crop_critical_sm, created_at
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                    """, (
-                        payload.get("field_id", "FIELD_NEW"), payload.get("region", "General"),
-                        payload.get("dekad", "2025-01-D1"), float(payload.get("latitude", 0.0)),
-                        float(payload.get("longitude", 0.0)), payload.get("crop_type", "Cotton"),
-                        payload.get("soil_type", "Loam"), payload.get("growth_stage", "Vegetative"),
-                        float(payload.get("soil_moisture_pct", 25.0)), float(payload.get("temperature_c", 30.0)),
-                        float(payload.get("humidity_pct", 50.0)), float(payload.get("rainfall_mm", 0.0)),
-                        float(payload.get("wapor_pcp_mm_day", 0.0)), float(payload.get("wapor_aeti_mm_day", 0.5)),
-                        float(payload.get("wapor_npp_gc_m2_day", 2.0)), float(payload.get("crop_critical_sm", 35.0)),
-                        now_str
-                    ))
-                    conn.commit()
-                    conn.close()
-                    self._send_json({
-                        "status": "SUCCESS",
-                        "message": f"Field '{payload.get('field_id')}' successfully saved to {DB_BACKEND} database.",
-                        "field_id": payload.get("field_id"),
-                        "timestamp": now_str
-                    })
+                    try:
+                        save_field_to_mysql(payload, now_str)
+                        self._send_json({
+                            "status": "SUCCESS",
+                            "message": f"Field '{payload.get('field_id')}' successfully saved to MySQL database.",
+                            "field_id": payload.get("field_id"),
+                            "timestamp": now_str
+                        })
+                    except Exception as exc:
+                        self._send_json({"detail": str(exc)}, code=500)
                 elif path == "/api/login":
                     user = authenticate_user(payload.get("username", ""), payload.get("password", ""))
                     if not user:
@@ -1067,7 +990,6 @@ if __name__ == "__main__":
                             full_name=payload.get("full_name", "Farmer"),
                             username=payload.get("username", ""),
                             password=payload.get("password", ""),
-                            role=payload.get("role", "farmer"),
                             assigned_field_id=payload.get("assigned_field_id", "FIELD_0001")
                         )
                         self._send_json({"status": "SUCCESS", "token": f"kjm_tok_{uuid.uuid4().hex[:16]}", "user": user})

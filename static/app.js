@@ -270,7 +270,7 @@ async function savePredictionToDatabase() {
       const data = await res.json();
       newId = data.prediction_id || newId;
       now = data.timestamp || now;
-      document.getElementById('dbStorageLabel').innerText = `Active DB: ${data.database_backend || 'SQLite'}`;
+      document.getElementById('dbStorageLabel').innerText = `Active DB: ${data.database_backend || 'MySQL 8.0'}`;
     }
   } catch (err) {
     console.warn("API offline; logged client-side", err);
@@ -421,9 +421,7 @@ window.onload = function() {
 
   const badgeNameEl = document.getElementById('userSessionName');
   if (badgeNameEl) {
-    badgeNameEl.innerText = user.role === 'officer'
-      ? `${user.full_name} (Officer)`
-      : `${user.full_name} (${user.assigned_field_id})`;
+    badgeNameEl.innerText = `${user.full_name} (${user.assigned_field_id || 'FIELD_0001'})`;
   }
 
   renderParcels();
