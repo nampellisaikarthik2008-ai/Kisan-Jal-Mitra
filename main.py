@@ -65,7 +65,7 @@ def get_mysql_connection(use_db: bool = True, dict_cursor: bool = False):
         "user": MYSQL_USER,
         "password": MYSQL_PASSWORD,
         "autocommit": True,
-        "connect_timeout": 3,
+        "connect_timeout": 1,
     }
     if use_db:
         kwargs["database"] = MYSQL_DATABASE
@@ -749,7 +749,7 @@ if __name__ == "__main__":
         print("  - Interactive Docs (Docs) : http://127.0.0.1:8000/docs")
         print("  - Postman Prediction URL  : http://127.0.0.1:8000/api/predict")
         print("="*75)
-        uvicorn.run("main:app", host="127.0.0.1", port=8000, reload=True)
+        uvicorn.run(app, host="127.0.0.1", port=8000)
     else:
         print("[!] Note: Running with built-in HTTP engine on port 8000 (FastAPI compatibility layer).")
         print(f"    (Reason: {FASTAPI_IMPORT_ERROR})")
