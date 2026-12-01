@@ -270,7 +270,7 @@ async function savePredictionToDatabase() {
       const data = await res.json();
       newId = data.prediction_id || newId;
       now = data.timestamp || now;
-      document.getElementById('dbStorageLabel').innerText = `Active DB: ${data.database_backend || 'MySQL 8.0'}`;
+      document.getElementById('dbStorageLabel').innerText = `Active DB: ${data.database_backend || 'SQLite3'}`;
     }
   } catch (err) {
     console.warn("API offline; logged client-side", err);

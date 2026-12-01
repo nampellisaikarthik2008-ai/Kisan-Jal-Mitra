@@ -170,7 +170,7 @@
           </div>
           <div class="bg-slate-50 p-3 rounded border border-slate-200">
             <span class="text-slate-500 block">Audit Storage</span>
-            <strong class="text-slate-800 text-sm">MySQL 8.0 Relational DB</strong>
+            <strong class="text-slate-800 text-sm">SQLite3 Relational DB</strong>
           </div>
         </div>
       </div>
@@ -443,7 +443,7 @@
           <div class="pt-3 border-t border-slate-200 text-[11px] text-slate-500 space-y-1">
             <div class="flex justify-between"><span>Model Algorithm:</span> <strong class="text-slate-700">Decision Tree (crop_stress_model.pkl)</strong></div>
             <div class="flex justify-between"><span>Evaluation Variance:</span> <strong class="text-emerald-700">R² = 0.9495 • 86.9% Accuracy</strong></div>
-            <div class="flex justify-between"><span>Relational Storage:</span> <strong id="dbStorageLabel" class="text-blue-700">MySQL 8.0 Active</strong></div>
+            <div class="flex justify-between"><span>Relational Storage:</span> <strong id="dbStorageLabel" class="text-blue-700">SQLite3 Active</strong></div>
           </div>
 
         </div>
@@ -589,7 +589,7 @@
         <div class="flex flex-wrap items-center justify-between pb-3 border-b border-slate-200 gap-3">
           <div>
             <h2 class="text-sm font-bold text-slate-900">Relational SQL Database Audit Trail</h2>
-            <p class="text-xs text-slate-500">Live query records from the `predictions` table (`crop_stress_db` in MySQL 8.0)</p>
+            <p class="text-xs text-slate-500">Live query records from the `predictions` table (`crop_stress_database.sqlite3`)</p>
           </div>
           <div class="flex items-center gap-2">
             <button onclick="fetchHistoryFromBackend()" class="btn-classic-secondary text-xs flex items-center gap-1.5">
