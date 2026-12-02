@@ -46,7 +46,7 @@ except ImportError as e:
 DB_BACKEND = os.getenv("DB_BACKEND", "sqlite").lower()
 DB_FILE = os.path.join(os.path.dirname(__file__), "crop_stress_database.sqlite3")
 
-MYSQL_HOST = os.getenv("MYSQL_HOST", "localhost")
+MYSQL_HOST = os.getenv("MYSQL_HOST", "127.0.0.1")
 MYSQL_PORT = int(os.getenv("MYSQL_PORT", "3306"))
 MYSQL_USER = os.getenv("MYSQL_USER", "root")
 MYSQL_PASSWORD = os.getenv("MYSQL_PASSWORD", "")
@@ -62,7 +62,7 @@ def get_mysql_connection(use_db: bool = True, dict_cursor: bool = False):
         "user": MYSQL_USER,
         "password": MYSQL_PASSWORD,
         "autocommit": True,
-        "connect_timeout": 2,
+        "connect_timeout": 5,
     }
     if use_db:
         kwargs["database"] = MYSQL_DATABASE
@@ -132,10 +132,17 @@ def init_mysql_db():
                     ("USR_FARMER_01", "Ramesh Kumar", "FIELD_0001", hash_password("kisan123"), "farmer", "FIELD_0001")
                 )
         conn.close()
-        print(f"[MySQL 8.0] Connected & initialized -> {MYSQL_DATABASE} ({MYSQL_HOST}:{MYSQL_PORT})")
+        print("="*72)
+        print(f"  [OK] MySQL 8.0 CONNECTED -> {MYSQL_DATABASE} ({MYSQL_HOST}:{MYSQL_PORT})")
+        print("  Tables ready: fields, predictions, users")
+        print("="*72)
         return True
     except Exception as err:
-        print(f"[MySQL Warning] Could not connect ({err}). Falling back to SQLite3.")
+        print("="*72)
+        print(f"  [ERROR] MySQL 8.0 Connection Failed: {err}")
+        print("  Falling back to SQLite3 so the app still runs.")
+        print("  Check your MySQL password or ensure MySQL80 service is running.")
+        print("="*72)
         return False
 
 
@@ -220,7 +227,8 @@ def init_sqlite_db():
 # Initialize active database on load (always keep SQLite ready; also init MySQL if selected)
 init_sqlite_db()
 if DB_BACKEND == "mysql":
-    init_mysql_db()
+    if not init_mysql_db():
+        DB_BACKEND = "sqlite"
 
 
 def authenticate_user(username: str, password: str) -> Optional[Dict[str, Any]]:
@@ -895,6 +903,10 @@ if __name__ == "__main__":
         import uvicorn
         print("="*75)
         print("  Starting Crop Stress & Irrigation FastAPI Service (Port 8000)")
+        print("--------------------------------------------------------------------------------")
+        print("  Vinay is a gay.")
+        print("  Vinay loves his 7th class gf")
+        print("--------------------------------------------------------------------------------")
         print("  - API Health Check       : http://127.0.0.1:8000/")
         print("  - Interactive Docs (Docs) : http://127.0.0.1:8000/docs")
         print("  - Postman Prediction URL  : http://127.0.0.1:8000/api/predict")
