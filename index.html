@@ -3,126 +3,84 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Kisan Jal-Mitra | National Crop Stress & Irrigation Decision Support Portal</title>
-  
-  <!-- Standard Modern Web Font (Inter / Roboto / System Sans-Serif) -->
+  <title>Kisan Jal-Mitra | National Crop Stress &amp; Irrigation Decision Support Portal</title>
+
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  
-  <!-- Tailwind CSS CDN -->
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script>
-    tailwind.config = {
-      darkMode: 'class',
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', '"Segoe UI"', 'Roboto', 'Helvetica', 'Arial', 'sans-serif'],
-          },
-          colors: {
-            gov: {
-              header: '#0f291e', // Deep national forest green
-              nav: '#134e4a',    // Deep teal nav bar
-              navActive: '#042f2e',
-              accent: '#059669',
-              saffron: '#f97316',
-              navy: '#1e3a8a',
-            }
-          }
-        }
-      }
-    }
-  </script>
-  
-  <link rel="stylesheet" href="static/style.css?v=3">
+  <link rel="stylesheet" href="static/style.css?v=4">
 </head>
-<body class="min-h-screen flex flex-col antialiased">
+<body>
 
   <!-- ======================================================================= -->
-  <!-- GOVERNMENT PORTAL TOP BAR (Neatly Arranged)                             -->
+  <!-- GOVERNMENT PORTAL TOP BAR                                               -->
   <!-- ======================================================================= -->
-  
-  <!-- 1. Topmost Official Strip (Tricolor Accent Line + Metadata) -->
-  <div class="w-full bg-slate-900 text-slate-300 text-[11px] border-b border-slate-800">
-    <div class="h-1 bg-gradient-to-r from-amber-500 via-white to-emerald-600"></div>
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-8 flex items-center justify-between">
-      <div class="flex items-center gap-4">
-        <span class="font-semibold text-slate-200">भारत सरकार • Government of India</span>
-        <span class="hidden md:inline text-slate-500">|</span>
-        <span class="hidden md:inline text-slate-300">Ministry of Agriculture &amp; Farmers Welfare</span>
+  <div class="gov-top-strip">
+    <div class="tricolor-bar"></div>
+    <div class="gov-top-inner">
+      <div class="gov-top-left">
+        <strong>भारत सरकार • Government of India</strong>
+        <span class="gov-top-mid">|</span>
+        <span class="gov-top-mid">Ministry of Agriculture &amp; Farmers Welfare</span>
       </div>
-      <div class="flex items-center gap-3">
-        <span class="hidden sm:inline text-emerald-400 font-medium">● 24/7 National Agro-Telemetry Server Active</span>
-        <span class="text-slate-500">|</span>
-        <span class="font-medium text-slate-300">PS #19 Decision Support</span>
-      </div>
+      <div class="gov-top-right">● 24/7 National Agro-Telemetry Server Active | PS #19</div>
     </div>
   </div>
 
-  <!-- 2. Main Brand Header (Dignified National Brand Styling) -->
-  <header class="bg-white border-b border-slate-200 shadow-xs">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-      
-      <!-- Brand Logo & Title -->
-      <div class="flex items-center gap-4">
-        <!-- National Emblem / Brand Crest -->
-        <div class="h-14 w-14 rounded-lg bg-emerald-800 text-white flex flex-col items-center justify-center shadow-sm border border-emerald-900 shrink-0">
-          <span class="text-2xl leading-none">🌾</span>
-          <span class="text-[9px] font-bold tracking-widest uppercase mt-0.5 text-emerald-200">KJM</span>
-        </div>
+  <!-- Brand Header -->
+  <header class="portal-header">
+    <div class="header-inner">
 
+      <div class="brand-group">
+        <div class="kjm-crest">
+          <span class="kjm-crest-icon">🌾</span>
+          <span class="kjm-crest-text">KJM</span>
+        </div>
         <div>
-          <div class="flex items-center gap-2.5">
-            <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 leading-tight">
-              Kisan Jal-Mitra
-            </h1>
-            <span class="px-2 py-0.5 rounded text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">
-              राष्ट्रीय पोर्टल
-            </span>
+          <div class="brand-title-row">
+            <h1 class="brand-title">Kisan Jal-Mitra</h1>
+            <span class="brand-badge">राष्ट्रीय पोर्टल</span>
           </div>
-          <!-- Clean, authoritative tagline as requested -->
-          <p class="text-xs sm:text-sm font-medium text-slate-600 mt-0.5">
+          <p class="brand-tagline">
             National Decision Support Portal for Crop Water Stress &amp; Precision Irrigation Advisory
           </p>
         </div>
       </div>
 
-      <!-- Header Right Actions: User Session Badge, Print Slip, Logout -->
-      <div class="flex flex-wrap items-center gap-2.5 self-start md:self-auto">
-        <div class="hidden lg:block text-right mr-1">
-          <div class="text-[11px] text-slate-500 uppercase font-semibold">Toll-Free Kisan Advisory</div>
-          <div class="text-xs font-bold text-emerald-700">1800-180-1551</div>
+      <div class="header-actions">
+        <div class="helpline-box">
+          <div class="helpline-label">Toll-Free Kisan Advisory</div>
+          <div class="helpline-num">1800-180-1551</div>
         </div>
-        <div id="userSessionBadge" class="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded bg-slate-100 border border-slate-300 text-xs font-semibold text-slate-800">
+        <div id="userSessionBadge" class="user-badge">
           <span>👤</span> <span id="userSessionName">Guest</span>
         </div>
-        <button onclick="openSlipModalCurrent()" class="btn-classic-primary text-xs flex items-center gap-1.5 shadow-xs">
+        <button type="button" onclick="openSlipModalCurrent()" class="btn-classic-primary">
           <span>🧾</span> <span>Print Slip</span>
         </button>
-        <button type="button" onclick="if(typeof logoutUser==='function'){logoutUser();}else{localStorage.removeItem('kjm_user');localStorage.removeItem('kjm_token');window.location.href='login.html';}" class="btn-classic-secondary text-xs flex items-center gap-1 shadow-xs">
+        <button type="button" onclick="if(typeof logoutUser==='function'){logoutUser();}else{localStorage.removeItem('kjm_user');localStorage.removeItem('kjm_token');window.location.href='login.html';}" class="btn-classic-secondary">
           <span>🚪</span> <span>Logout</span>
         </button>
       </div>
 
     </div>
 
-    <!-- 3. Classic Government Navigation Strip (Neat, Horizontal, Classic Tabs) -->
-    <nav class="bg-gov-nav border-t border-emerald-800 shadow-inner">
-      <div class="max-w-7xl mx-auto px-4 sm:px-6 flex items-center overflow-x-auto">
-        <button onclick="switchTab('tab-problem')" id="btn-tab-problem" class="nav-tab-classic flex items-center gap-1.5 whitespace-nowrap">
+    <!-- Classic Horizontal Navigation Strip -->
+    <nav class="gov-nav">
+      <div class="gov-nav-inner">
+        <button onclick="switchTab('tab-problem')" id="btn-tab-problem" class="nav-tab-classic">
           <span>📖</span> <span>Problem Statement &amp; Overview</span>
         </button>
-        <button onclick="switchTab('tab-parcels')" id="btn-tab-parcels" class="nav-tab-classic flex items-center gap-1.5 whitespace-nowrap">
+        <button onclick="switchTab('tab-parcels')" id="btn-tab-parcels" class="nav-tab-classic">
           <span>🌾</span> <span>Monitored Parcels (30 Fields)</span>
         </button>
-        <button onclick="switchTab('tab-simulator')" id="btn-tab-simulator" class="nav-tab-classic active flex items-center gap-1.5 whitespace-nowrap">
+        <button onclick="switchTab('tab-simulator')" id="btn-tab-simulator" class="nav-tab-classic active">
           <span>⚡</span> <span>AI Crop Stress Simulator</span>
         </button>
-        <button onclick="switchTab('tab-benchmarks')" id="btn-tab-benchmarks" class="nav-tab-classic flex items-center gap-1.5 whitespace-nowrap">
+        <button onclick="switchTab('tab-benchmarks')" id="btn-tab-benchmarks" class="nav-tab-classic">
           <span>📊</span> <span>ML Model Tournament</span>
         </button>
-        <button onclick="switchTab('tab-audit')" id="btn-tab-audit" class="nav-tab-classic flex items-center gap-1.5 whitespace-nowrap">
+        <button onclick="switchTab('tab-audit')" id="btn-tab-audit" class="nav-tab-classic">
           <span>🗄️</span> <span>SQL Database Audit Trail</span>
         </button>
       </div>
@@ -132,204 +90,174 @@
   <!-- ======================================================================= -->
   <!-- MAIN CONTENT CONTAINER                                                  -->
   <!-- ======================================================================= -->
-  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-6 flex-1 w-full space-y-6">
+  <main class="main-content">
 
-    <!-- ===================================================================== -->
-    <!-- TAB 1: PROBLEM STATEMENT & VISUAL PIPELINE (No Formula)               -->
-    <!-- ===================================================================== -->
-    <section id="tab-problem" class="tab-content hidden space-y-6">
-      
-      <!-- Dignified Government Notice / Banner -->
-      <div class="bg-white border border-slate-300 rounded-md p-6 shadow-xs">
-        <div class="border-b border-slate-200 pb-3 mb-4 flex flex-wrap items-center justify-between gap-2">
+    <!-- TAB 1: PROBLEM STATEMENT & VISUAL PIPELINE -->
+    <section id="tab-problem" class="tab-content hidden">
+      <div class="card">
+        <div class="card-header">
           <div>
-            <span class="text-xs font-bold text-emerald-700 uppercase tracking-wider">Problem Statement #19 • Agriculture Decision Support</span>
-            <h2 class="text-xl font-bold text-slate-900 mt-0.5">Crop Stress Detection &amp; Irrigation Priority Decision Support System</h2>
+            <span class="eyebrow">Problem Statement #19 • Agriculture Decision Support</span>
+            <h2 class="hero-title">Crop Stress Detection &amp; Irrigation Priority Decision Support System</h2>
           </div>
-          <span class="px-2.5 py-1 rounded bg-slate-100 text-slate-700 text-xs font-semibold border border-slate-300">
-            UN FAO WaPOR &amp; Sentinel Telemetry
-          </span>
+          <span class="badge badge-neutral">UN FAO WaPOR &amp; Sentinel Telemetry</span>
         </div>
-        
-        <p class="text-sm text-slate-700 leading-relaxed max-w-4xl">
+
+        <p class="prose-text">
           Kisan Jal-Mitra bridges continental-scale satellite telemetry from the UN Food and Agriculture Organization (FAO WaPOR) with ground-level IoT moisture data. The portal translates complex remotely-sensed evapotranspiration and biomass observations into simple, field-level irrigation priorities to prevent crop failure while conserving critical groundwater resources.
         </p>
 
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-5 pt-4 border-t border-slate-200 text-xs">
-          <div class="bg-slate-50 p-3 rounded border border-slate-200">
-            <span class="text-slate-500 block">Dataset Scope</span>
-            <strong class="text-slate-800 text-sm">5,040 Field Records</strong>
+        <div class="stat-grid">
+          <div class="stat-box">
+            <span class="stat-label">Dataset Scope</span>
+            <span class="stat-value">5,040 Field Records</span>
           </div>
-          <div class="bg-slate-50 p-3 rounded border border-slate-200">
-            <span class="text-slate-500 block">Champion Model</span>
-            <strong class="text-emerald-700 text-sm">Decision Tree (R²: 0.9495)</strong>
+          <div class="stat-box">
+            <span class="stat-label">Champion Model</span>
+            <span class="stat-value emerald">Decision Tree (R²: 0.9495)</span>
           </div>
-          <div class="bg-slate-50 p-3 rounded border border-slate-200">
-            <span class="text-slate-500 block">Generalization Gap</span>
-            <strong class="text-slate-800 text-sm">1.08% (Zero Overfitting)</strong>
+          <div class="stat-box">
+            <span class="stat-label">Generalization Gap</span>
+            <span class="stat-value">1.08% (Zero Overfitting)</span>
           </div>
-          <div class="bg-slate-50 p-3 rounded border border-slate-200">
-            <span class="text-slate-500 block">Audit Storage</span>
-            <strong class="text-slate-800 text-sm">SQLite3 Relational DB</strong>
+          <div class="stat-box">
+            <span class="stat-label">Audit Storage</span>
+            <span class="stat-value">SQLite3 Relational DB</span>
           </div>
         </div>
       </div>
 
-      <!-- 3 Challenge & Objective Cards -->
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
-        <div class="bg-white border border-slate-300 rounded-md p-5 shadow-xs space-y-2">
-          <div class="text-red-700 font-bold text-sm flex items-center gap-2">
-            <span>⚠️</span> <span>The Irrigation Paradox</span>
-          </div>
-          <p class="text-xs text-slate-600 leading-relaxed">
+      <div class="grid-3">
+        <div class="card">
+          <div class="pillar-title red"><span>⚠️</span> <span>The Irrigation Paradox</span></div>
+          <p class="pillar-text">
             Agriculture consumes 70% of freshwater. Over 60% of pumped irrigation is wasted through unguided calendar-based flooding, depleting aquifers and triggering root hypoxia without increasing crop yields.
           </p>
         </div>
 
-        <div class="bg-white border border-slate-300 rounded-md p-5 shadow-xs space-y-2">
-          <div class="text-blue-700 font-bold text-sm flex items-center gap-2">
-            <span>🛰️</span> <span>FAO WaPOR Telemetry</span>
-          </div>
-          <p class="text-xs text-slate-600 leading-relaxed">
+        <div class="card">
+          <div class="pillar-title blue"><span>🛰️</span> <span>FAO WaPOR Telemetry</span></div>
+          <p class="pillar-text">
             Every 10 days, FAO satellite observations track Actual Evapotranspiration (AETI), Precipitation (PCP), and Net Primary Production (NPP), measuring actual crop water consumption without manual surveys.
           </p>
         </div>
 
-        <div class="bg-white border border-slate-300 rounded-md p-5 shadow-xs space-y-2">
-          <div class="text-emerald-700 font-bold text-sm flex items-center gap-2">
-            <span>🌲</span> <span>Champion Decision Tree</span>
-          </div>
-          <p class="text-xs text-slate-600 leading-relaxed">
-            Our deployed ML engine (<code class="font-mono text-emerald-800">crop_stress_model.pkl</code>) delivers 86.9% classification accuracy and 3.83 MAE, executing sub-millisecond inference for instant advisory slips.
+        <div class="card">
+          <div class="pillar-title emerald"><span>🌲</span> <span>Champion Decision Tree</span></div>
+          <p class="pillar-text">
+            Our deployed ML engine (<code>crop_stress_model.pkl</code>) delivers 86.9% classification accuracy and 3.83 MAE, executing sub-millisecond inference for instant advisory slips.
           </p>
         </div>
       </div>
 
-      <!-- 4-Step Visual Decision Process -->
-      <div class="bg-white border border-slate-300 rounded-md p-6 shadow-xs space-y-4">
-        <div class="border-b border-slate-200 pb-2">
-          <h3 class="font-bold text-sm text-slate-900">4-Step Decision Support Pipeline</h3>
-          <p class="text-xs text-slate-500">How satellite telemetric data is converted into actionable farmer guidance</p>
-        </div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <div class="border border-slate-200 p-4 rounded bg-slate-50">
-            <span class="text-xs font-bold text-blue-700 block mb-1">Step 1 • Satellite Orbit</span>
-            <div class="font-semibold text-xs text-slate-900 mb-1">WaPOR Telemetry Ingestion</div>
-            <p class="text-[11px] text-slate-600">Captures 10-day evapotranspiration and dekadal precipitation across agricultural basins.</p>
-          </div>
-
-          <div class="border border-slate-200 p-4 rounded bg-slate-50">
-            <span class="text-xs font-bold text-orange-700 block mb-1">Step 2 • Field Telemetry</span>
-            <div class="font-semibold text-xs text-slate-900 mb-1">Root-Zone Sensor Feed</div>
-            <p class="text-[11px] text-slate-600">Measures current soil moisture percentage and ambient temperature against crop wilting thresholds.</p>
-          </div>
-
-          <div class="border border-slate-200 p-4 rounded bg-slate-50">
-            <span class="text-xs font-bold text-emerald-700 block mb-1">Step 3 • ML Inference</span>
-            <div class="font-semibold text-xs text-slate-900 mb-1">Decision Tree Evaluation</div>
-            <p class="text-[11px] text-slate-600">Calculates stress risk score (0-100) and categorizes priority into 4 operational tiers.</p>
-          </div>
-
-          <div class="border border-slate-200 p-4 rounded bg-slate-50">
-            <span class="text-xs font-bold text-teal-700 block mb-1">Step 4 • Action Advisory</span>
-            <div class="font-semibold text-xs text-slate-900 mb-1">Irrigation Ticket Issued</div>
-            <p class="text-[11px] text-slate-600">Outputs recommended water depth (mm) and required irrigation timeframe for farmers.</p>
-          </div>
-        </div>
-      </div>
-
-    </section>
-
-    <!-- ===================================================================== -->
-    <!-- TAB 2: MONITORED PARCELS EXPLORER (30 Fields)                         -->
-    <!-- ===================================================================== -->
-    <section id="tab-parcels" class="tab-content hidden space-y-4">
-      
-      <!-- Top Filters -->
-      <div class="bg-white border border-slate-300 rounded-md p-4 shadow-xs flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h2 class="text-sm font-bold text-slate-900">Monitored Agricultural Parcels (30 Sample Fields)</h2>
-          <p class="text-xs text-slate-500">Live telemetric feed from monitored plots across Punjab, Nile, Kaveri &amp; Deccan basins</p>
-        </div>
-
-        <div class="flex items-center gap-3">
-          <input id="parcelSearch" type="text" placeholder="Search Plot or Region..." oninput="filterParcels()" class="px-3 py-1.5 rounded border border-slate-300 text-xs bg-white focus:outline-none focus:border-emerald-600">
-          
-          <select id="cropFilter" onchange="filterParcels()" class="px-3 py-1.5 rounded border border-slate-300 text-xs font-semibold bg-white text-slate-700 focus:outline-none focus:border-emerald-600 cursor-pointer">
-            <option value="ALL">All Crops (30 Plots)</option>
-            <option value="Cotton">Cotton (Punjab Basin)</option>
-            <option value="Wheat">Wheat (Indo-Gangetic)</option>
-            <option value="Sorghum">Sorghum (Deccan Plateau)</option>
-            <option value="Potato">Potato (Nile Basin)</option>
-            <option value="Tomato">Tomato (Punjab Basin)</option>
-            <option value="Rice">Rice (Kaveri Basin)</option>
-          </select>
-        </div>
-      </div>
-
-      <!-- Parcels Grid -->
-      <div id="parcelsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-        <!-- Injected via JavaScript -->
-      </div>
-
-    </section>
-
-    <!-- ===================================================================== -->
-    <!-- TAB 3: AI CROP STRESS SIMULATOR (Heart of the Decision Portal)        -->
-    <!-- ===================================================================== -->
-    <section id="tab-simulator" class="tab-content space-y-5">
-      
-      <!-- 1-Click Scenario Bar with Classic Buttons -->
-      <div class="bg-white border border-slate-300 rounded-md p-4 shadow-xs">
-        <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+      <div class="card">
+        <div class="card-header">
           <div>
-            <span class="text-xs font-bold text-slate-700 uppercase tracking-wide">1-Click Demonstration Scenarios</span>
-            <p class="text-xs text-slate-500">Select any standard scenario below to evaluate the Decision Tree response:</p>
+            <h3 class="card-title">4-Step Decision Support Pipeline</h3>
+            <p class="card-subtitle">How satellite telemetric data is converted into actionable farmer guidance</p>
           </div>
-          <button onclick="resetSliders()" class="btn-classic-secondary text-xs flex items-center gap-1.5">
+        </div>
+
+        <div class="grid-4">
+          <div class="step-box">
+            <span class="step-tag blue">Step 1 • Satellite Orbit</span>
+            <div class="step-heading">WaPOR Telemetry Ingestion</div>
+            <p class="step-desc">Captures 10-day evapotranspiration and dekadal precipitation across agricultural basins.</p>
+          </div>
+          <div class="step-box">
+            <span class="step-tag orange">Step 2 • Field Telemetry</span>
+            <div class="step-heading">Root-Zone Sensor Feed</div>
+            <p class="step-desc">Measures current soil moisture percentage and ambient temperature against crop wilting thresholds.</p>
+          </div>
+          <div class="step-box">
+            <span class="step-tag emerald">Step 3 • ML Inference</span>
+            <div class="step-heading">Decision Tree Evaluation</div>
+            <p class="step-desc">Calculates stress risk score (0–100) and categorizes priority into 4 operational tiers.</p>
+          </div>
+          <div class="step-box">
+            <span class="step-tag teal">Step 4 • Action Advisory</span>
+            <div class="step-heading">Irrigation Ticket Issued</div>
+            <p class="step-desc">Outputs recommended water depth (mm) and required irrigation timeframe for farmers.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: MONITORED PARCELS EXPLORER -->
+    <section id="tab-parcels" class="tab-content hidden">
+      <div class="card" style="padding: 16px;">
+        <div class="card-header" style="margin-bottom:0; padding-bottom:0; border-bottom:none;">
+          <div>
+            <h2 class="card-title">Monitored Agricultural Parcels (Sample Fields)</h2>
+            <p class="card-subtitle">Live telemetric feed from monitored plots across Punjab, Nile, Kaveri &amp; Deccan basins</p>
+          </div>
+          <div class="filter-controls">
+            <input id="parcelSearch" type="text" placeholder="Search Plot or Region..." oninput="filterParcels()" class="form-input">
+            <select id="cropFilter" onchange="filterParcels()" class="form-select">
+              <option value="ALL">All Crops (All Plots)</option>
+              <option value="Cotton">Cotton (Punjab Basin)</option>
+              <option value="Wheat">Wheat (Indo-Gangetic)</option>
+              <option value="Sorghum">Sorghum (Deccan Plateau)</option>
+              <option value="Potato">Potato (Nile Basin)</option>
+              <option value="Tomato">Tomato (Punjab Basin)</option>
+              <option value="Rice">Rice (Kaveri Basin)</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div id="parcelsGrid" class="grid-3"></div>
+    </section>
+
+    <!-- TAB 3: AI CROP STRESS SIMULATOR -->
+    <section id="tab-simulator" class="tab-content">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <span class="eyebrow" style="color:#334155;">1-Click Demonstration Scenarios</span>
+            <p class="card-subtitle">Select any standard scenario below to evaluate the Decision Tree response:</p>
+          </div>
+          <button onclick="resetSliders()" class="btn-classic-secondary">
             <span>↺</span> <span>Reset to Normal</span>
           </button>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <button onclick="applyPreset('drought')" class="border border-red-300 bg-red-50 hover:bg-red-100 p-3 rounded text-left transition cursor-pointer">
-            <div class="font-bold text-red-900 text-xs flex items-center justify-between">
+        <div class="scenario-grid">
+          <button onclick="applyPreset('drought')" class="scenario-btn scenario-drought">
+            <div class="scenario-top">
               <span>🚨 Severe Drought Stress</span>
-              <span class="text-[10px] bg-red-200 text-red-900 px-1.5 py-0.5 rounded font-bold">Apply</span>
+              <span class="scenario-pill">Apply</span>
             </div>
-            <div class="text-[11px] text-red-700 mt-1">Moisture 12% • Temp 39°C • AETI 0.35 mm</div>
+            <div class="scenario-sub">Moisture 12% • Temp 39°C • AETI 0.35 mm</div>
           </button>
 
-          <button onclick="applyPreset('heatwave')" class="border border-amber-300 bg-amber-50 hover:bg-amber-100 p-3 rounded text-left transition cursor-pointer">
-            <div class="font-bold text-amber-900 text-xs flex items-center justify-between">
+          <button onclick="applyPreset('heatwave')" class="scenario-btn scenario-heatwave">
+            <div class="scenario-top">
               <span>⚠️ Heatwave Deficit</span>
-              <span class="text-[10px] bg-amber-200 text-amber-900 px-1.5 py-0.5 rounded font-bold">Apply</span>
+              <span class="scenario-pill">Apply</span>
             </div>
-            <div class="text-[11px] text-amber-700 mt-1">Moisture 21% • Temp 34°C • AETI 0.75 mm</div>
+            <div class="scenario-sub">Moisture 21% • Temp 34°C • AETI 0.75 mm</div>
           </button>
 
-          <button onclick="applyPreset('optimal')" class="border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 p-3 rounded text-left transition cursor-pointer">
-            <div class="font-bold text-emerald-900 text-xs flex items-center justify-between">
+          <button onclick="applyPreset('optimal')" class="scenario-btn scenario-optimal">
+            <div class="scenario-top">
               <span>💧 Post-Rain Optimal</span>
-              <span class="text-[10px] bg-emerald-200 text-emerald-900 px-1.5 py-0.5 rounded font-bold">Apply</span>
+              <span class="scenario-pill">Apply</span>
             </div>
-            <div class="text-[11px] text-emerald-700 mt-1">Moisture 42% • Temp 27°C • AETI 1.15 mm</div>
+            <div class="scenario-sub">Moisture 42% • Temp 27°C • AETI 1.15 mm</div>
           </button>
         </div>
       </div>
 
-      <!-- Main Dual Column Layout -->
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-
-        <!-- Left Column: Field Controls (7 Cols) -->
-        <div class="lg:col-span-7 bg-white border border-slate-300 rounded-md p-5 shadow-xs space-y-4">
-          <div class="flex items-center justify-between pb-3 border-b border-slate-200">
+      <div class="sim-layout">
+        <!-- Left Column: Field Controls -->
+        <div class="card">
+          <div class="card-header">
             <div>
-              <h2 class="text-sm font-bold text-slate-900">Field Telemetry Parameters</h2>
-              <p class="text-xs text-slate-500">Adjust root-zone and remote sensing sliders to compute stress</p>
+              <h2 class="card-title">Field Telemetry Parameters</h2>
+              <p class="card-subtitle">Adjust root-zone and remote sensing sliders to compute stress</p>
             </div>
-            <select id="simCropSelect" onchange="onCropChanged()" class="px-3 py-1.5 rounded border border-slate-300 font-semibold text-xs text-slate-800 bg-white focus:outline-none focus:border-emerald-600 cursor-pointer">
+            <select id="simCropSelect" onchange="onCropChanged()" class="form-select">
               <option value="Cotton" data-crit="35.0">Crop: Cotton (Threshold: 35%)</option>
               <option value="Wheat" data-crit="32.0">Crop: Wheat (Threshold: 32%)</option>
               <option value="Sorghum" data-crit="30.0">Crop: Sorghum (Threshold: 30%)</option>
@@ -339,288 +267,252 @@
             </select>
           </div>
 
-          <!-- Sliders -->
-          <div class="space-y-4">
-            <!-- Soil Moisture Slider -->
-            <div class="bg-slate-50 p-3 rounded border border-slate-200">
-              <div class="flex justify-between items-center text-xs mb-1.5">
-                <span class="font-semibold text-slate-800">Root-Zone Soil Moisture (%)</span>
-                <span id="label_sm" class="font-mono font-bold text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded text-xs">21.0%</span>
-              </div>
-              <input id="input_sm" type="range" min="5" max="60" value="21" step="0.5" oninput="runLiveInference()" class="w-full accent-emerald-600 h-2 bg-slate-200 rounded cursor-pointer">
-              <div class="flex justify-between text-[11px] text-slate-500 mt-1">
-                <span>5% (Wilting)</span>
-                <span id="sliderCritLabel" class="text-emerald-700 font-semibold">Critical Threshold: 35%</span>
-                <span>60% (Saturation)</span>
-              </div>
+          <div class="slider-box">
+            <div class="slider-label-row">
+              <span class="slider-name">Root-Zone Soil Moisture (%)</span>
+              <span id="label_sm" class="slider-val val-emerald">21.0%</span>
             </div>
-
-            <!-- Temperature Slider -->
-            <div class="bg-slate-50 p-3 rounded border border-slate-200">
-              <div class="flex justify-between items-center text-xs mb-1.5">
-                <span class="font-semibold text-slate-800">Ambient Air Temperature (°C)</span>
-                <span id="label_temp" class="font-mono font-bold text-orange-800 bg-orange-100 px-2 py-0.5 rounded text-xs">34.0°C</span>
-              </div>
-              <input id="input_temp" type="range" min="15" max="48" value="34" step="0.5" oninput="runLiveInference()" class="w-full accent-orange-600 h-2 bg-slate-200 rounded cursor-pointer">
-              <div class="flex justify-between text-[11px] text-slate-500 mt-1">
-                <span>15°C (Cool)</span>
-                <span class="text-orange-700 font-semibold">Thermal Stress: &gt; 30°C</span>
-                <span>48°C (Extreme Heat)</span>
-              </div>
-            </div>
-
-            <!-- WaPOR Evapotranspiration & Rainfall -->
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div class="bg-slate-50 p-3 rounded border border-slate-200">
-                <div class="flex justify-between items-center text-xs mb-1.5">
-                  <span class="font-semibold text-slate-800">WaPOR AETI (mm/day)</span>
-                  <span id="label_aeti" class="font-mono font-bold text-blue-800 bg-blue-100 px-2 py-0.5 rounded text-xs">0.75 mm</span>
-                </div>
-                <input id="input_aeti" type="range" min="0.1" max="5.0" value="0.75" step="0.05" oninput="runLiveInference()" class="w-full accent-blue-600 h-2 bg-slate-200 rounded cursor-pointer">
-                <div class="text-[10px] text-slate-500 mt-1">Actual evapotranspiration</div>
-              </div>
-
-              <div class="bg-slate-50 p-3 rounded border border-slate-200">
-                <div class="flex justify-between items-center text-xs mb-1.5">
-                  <span class="font-semibold text-slate-800">WaPOR Rainfall (mm/day)</span>
-                  <span id="label_pcp" class="font-mono font-bold text-teal-800 bg-teal-100 px-2 py-0.5 rounded text-xs">0.05 mm</span>
-                </div>
-                <input id="input_pcp" type="range" min="0.0" max="10.0" value="0.05" step="0.05" oninput="runLiveInference()" class="w-full accent-teal-600 h-2 bg-slate-200 rounded cursor-pointer">
-                <div class="text-[10px] text-slate-500 mt-1">Precipitation received</div>
-              </div>
+            <input id="input_sm" type="range" min="5" max="60" value="21" step="0.5" oninput="runLiveInference()" class="range-input">
+            <div class="slider-scale">
+              <span>5% (Wilting)</span>
+              <span id="sliderCritLabel" style="color:#047857; font-weight:600;">Critical Threshold: 35%</span>
+              <span>60% (Saturation)</span>
             </div>
           </div>
 
-          <!-- Bottom Action Buttons: Classic, clean styling -->
-          <div class="flex flex-col sm:flex-row items-center gap-3 pt-3 border-t border-slate-200">
-            <button onclick="savePredictionToDatabase()" id="btnSaveDB" class="btn-classic-primary w-full sm:flex-1 text-xs flex items-center justify-center gap-2">
+          <div class="slider-box">
+            <div class="slider-label-row">
+              <span class="slider-name">Ambient Air Temperature (°C)</span>
+              <span id="label_temp" class="slider-val val-orange">34.0°C</span>
+            </div>
+            <input id="input_temp" type="range" min="15" max="48" value="34" step="0.5" oninput="runLiveInference()" class="range-input">
+            <div class="slider-scale">
+              <span>15°C (Cool)</span>
+              <span style="color:#c2410c; font-weight:600;">Thermal Stress: &gt; 30°C</span>
+              <span>48°C (Extreme Heat)</span>
+            </div>
+          </div>
+
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+            <div class="slider-box">
+              <div class="slider-label-row">
+                <span class="slider-name">WaPOR AETI (mm/day)</span>
+                <span id="label_aeti" class="slider-val val-blue">0.75 mm</span>
+              </div>
+              <input id="input_aeti" type="range" min="0.1" max="5.0" value="0.75" step="0.05" oninput="runLiveInference()" class="range-input">
+              <div class="slider-scale"><span>Actual evapotranspiration</span></div>
+            </div>
+
+            <div class="slider-box">
+              <div class="slider-label-row">
+                <span class="slider-name">WaPOR Rainfall (mm/day)</span>
+                <span id="label_pcp" class="slider-val val-teal">0.05 mm</span>
+              </div>
+              <input id="input_pcp" type="range" min="0.0" max="10.0" value="0.05" step="0.05" oninput="runLiveInference()" class="range-input">
+              <div class="slider-scale"><span>Precipitation received</span></div>
+            </div>
+          </div>
+
+          <div class="sim-actions">
+            <button onclick="savePredictionToDatabase()" id="btnSaveDB" class="btn-classic-primary">
               <span>💾</span> <span id="saveBtnText">Save Record to Database</span>
             </button>
-            <button onclick="openSlipModalCurrent()" class="btn-classic-secondary w-full sm:w-auto text-xs flex items-center justify-center gap-2">
+            <button onclick="openSlipModalCurrent()" class="btn-classic-secondary">
               <span>🧾</span> <span>Print Advisory Slip</span>
             </button>
           </div>
         </div>
 
-        <!-- Right Column: Live Decision Tree Output Card (5 Cols) -->
-        <div id="simOutputBox" class="lg:col-span-5 bg-white border border-slate-300 rounded-md p-5 shadow-xs flex flex-col justify-between space-y-4">
-          
-          <div class="space-y-4">
-            <div class="flex items-center justify-between border-b border-slate-200 pb-2">
-              <span class="text-xs font-bold text-slate-600 uppercase tracking-wide">Live Agronomic Diagnosis</span>
-              <span id="simBadge" class="px-2.5 py-0.5 rounded text-xs font-bold bg-amber-100 text-amber-900 border border-amber-300">HIGH STRESS</span>
+        <!-- Right Column: Live Decision Tree Output -->
+        <div id="simOutputBox" class="card" style="display:flex; flex-direction:column; justify-content:space-between;">
+          <div style="display:flex; flex-direction:column; gap:14px;">
+            <div class="card-header" style="margin-bottom:0;">
+              <span class="eyebrow" style="color:#475569;">Live Agronomic Diagnosis</span>
+              <span id="simBadge" class="badge badge-high">HIGH STRESS</span>
             </div>
 
-            <!-- Score Display -->
-            <div class="bg-slate-50 border border-slate-200 p-4 rounded text-center space-y-2">
-              <div class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Crop Stress Risk Score</div>
-              <div class="flex items-baseline justify-center gap-1.5">
-                <span id="simScore" class="text-5xl font-extrabold font-mono text-amber-700">64.0</span>
-                <span class="text-xs font-bold text-slate-400">/ 100</span>
+            <div class="score-box">
+              <div class="score-caption">Crop Stress Risk Score</div>
+              <div class="score-number-row">
+                <span id="simScore" class="score-number score-high">64.0</span>
+                <span style="font-size:12px; font-weight:700; color:#94a3b8;">/ 100</span>
               </div>
-              <div class="h-3 w-full bg-slate-200 rounded overflow-hidden">
-                <div id="simBar" class="h-full bg-amber-600 transition-all duration-200" style="width: 64%"></div>
+              <div class="progress-track">
+                <div id="simBar" class="progress-fill fill-high" style="width: 64%"></div>
               </div>
             </div>
 
-            <!-- Priority & Recommended Depth -->
-            <div class="border border-slate-200 p-3.5 rounded bg-white space-y-2 text-xs">
-              <div class="font-bold text-slate-900 flex items-center gap-2">
+            <div class="priority-box">
+              <div class="priority-heading">
                 <span>🚜</span> <span id="simPriority">Priority: High (Within 48 Hours)</span>
               </div>
-              <p id="simAction" class="text-slate-600 text-xs leading-relaxed">
+              <p id="simAction" class="priority-action">
                 Schedule full irrigation cycle immediately; crop approaching permanent wilting point.
               </p>
-              
-              <div class="pt-2 border-t border-slate-100 flex items-center justify-between text-[11px]">
-                <span class="text-slate-500">Recommended Water Depth:</span>
-                <span id="simWaterVol" class="font-bold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">~35 mm / hectare</span>
+              <div class="water-depth-row">
+                <span style="color:#64748b;">Recommended Water Depth:</span>
+                <span id="simWaterVol" class="water-depth-val">~35 mm / hectare</span>
               </div>
             </div>
           </div>
 
-          <!-- Model Provenance -->
-          <div class="pt-3 border-t border-slate-200 text-[11px] text-slate-500 space-y-1">
-            <div class="flex justify-between"><span>Model Algorithm:</span> <strong class="text-slate-700">Decision Tree (crop_stress_model.pkl)</strong></div>
-            <div class="flex justify-between"><span>Evaluation Variance:</span> <strong class="text-emerald-700">R² = 0.9495 • 86.9% Accuracy</strong></div>
-            <div class="flex justify-between"><span>Relational Storage:</span> <strong id="dbStorageLabel" class="text-blue-700">SQLite3 Active</strong></div>
+          <div class="provenance-list">
+            <div class="provenance-row"><span>Model Algorithm:</span> <strong style="color:#334155;">Decision Tree (crop_stress_model.pkl)</strong></div>
+            <div class="provenance-row"><span>Evaluation Variance:</span> <strong style="color:#047857;">R² = 0.9495 • 86.9% Accuracy</strong></div>
+            <div class="provenance-row"><span>Relational Storage:</span> <strong id="dbStorageLabel" style="color:#1d4ed8;">SQLite3 Active</strong></div>
           </div>
-
         </div>
-
       </div>
-
     </section>
 
-    <!-- ===================================================================== -->
-    <!-- TAB 4: MODEL TOURNAMENT & BENCHMARKS                                  -->
-    <!-- ===================================================================== -->
-    <section id="tab-benchmarks" class="tab-content hidden space-y-4">
-      
-      <div class="bg-white border border-slate-300 rounded-md p-5 shadow-xs space-y-4">
-        <div class="border-b border-slate-200 pb-2">
-          <h2 class="text-sm font-bold text-slate-900">Machine Learning Model Tournament &amp; Evaluation</h2>
-          <p class="text-xs text-slate-500">Benchmarking 6 algorithms on 5,040 FAO WaPOR records using 80/20 Train-Test Split and 5-Fold Cross-Validation</p>
+    <!-- TAB 4: MODEL TOURNAMENT & BENCHMARKS -->
+    <section id="tab-benchmarks" class="tab-content hidden">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Machine Learning Model Tournament &amp; Evaluation</h2>
+            <p class="card-subtitle">Benchmarking 6 algorithms on 5,040 FAO WaPOR records using 80/20 Train-Test Split and 5-Fold Cross-Validation</p>
+          </div>
         </div>
 
-        <!-- Benchmark Table -->
-        <div class="overflow-x-auto border border-slate-200 rounded">
-          <table class="w-full text-xs text-left">
-            <thead class="bg-slate-100 text-slate-700 font-bold uppercase tracking-wider text-[11px] border-b border-slate-200">
+        <div class="table-wrap">
+          <table>
+            <thead>
               <tr>
-                <th class="p-3">Model Architecture</th>
-                <th class="p-3">Classification Accuracy</th>
-                <th class="p-3">R² Score (Variance)</th>
-                <th class="p-3">MAE (Error)</th>
-                <th class="p-3">Generalization Gap</th>
-                <th class="p-3">Tournament Status</th>
+                <th>Model Architecture</th>
+                <th>Classification Accuracy</th>
+                <th>R² Score (Variance)</th>
+                <th>MAE (Error)</th>
+                <th>Generalization Gap</th>
+                <th>Tournament Status</th>
               </tr>
             </thead>
-            <tbody class="divide-y divide-slate-200 font-medium">
-              <tr class="bg-emerald-50/70 font-semibold text-emerald-950">
-                <td class="p-3 flex items-center gap-2"><span>🏆</span> <span>Decision Tree (max_depth=6)</span></td>
-                <td class="p-3 text-emerald-700 font-bold">86.90%</td>
-                <td class="p-3 text-emerald-700 font-bold">0.9495</td>
-                <td class="p-3">3.83</td>
-                <td class="p-3 text-emerald-800">1.08% (Optimal)</td>
-                <td class="p-3"><span class="px-2 py-0.5 rounded bg-emerald-700 text-white text-[10px] font-bold">CHAMPION</span></td>
+            <tbody>
+              <tr class="tr-champion">
+                <td>🏆 Decision Tree (max_depth=6)</td>
+                <td style="color:#047857; font-weight:700;">86.90%</td>
+                <td style="color:#047857; font-weight:700;">0.9495</td>
+                <td>3.83</td>
+                <td>1.08% (Optimal)</td>
+                <td><span class="champion-pill">CHAMPION</span></td>
               </tr>
               <tr>
-                <td class="p-3">Support Vector Regressor (SVR)</td>
-                <td class="p-3 text-slate-400">—</td>
-                <td class="p-3">0.9408</td>
-                <td class="p-3">4.12</td>
-                <td class="p-3">2.14%</td>
-                <td class="p-3"><span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-[10px] font-semibold border border-slate-300">Runner-up</span></td>
+                <td>Support Vector Regressor (SVR)</td>
+                <td style="color:#94a3b8;">—</td>
+                <td>0.9408</td>
+                <td>4.12</td>
+                <td>2.14%</td>
+                <td><span class="badge badge-neutral">Runner-up</span></td>
               </tr>
               <tr>
-                <td class="p-3">K-Nearest Neighbors (KNN, k=7)</td>
-                <td class="p-3">79.37%</td>
-                <td class="p-3">0.9231</td>
-                <td class="p-3">4.87</td>
-                <td class="p-3">3.40%</td>
-                <td class="p-3"><span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-[10px] font-semibold border border-slate-300">Evaluated</span></td>
+                <td>K-Nearest Neighbors (KNN, k=7)</td>
+                <td>79.37%</td>
+                <td>0.9231</td>
+                <td>4.87</td>
+                <td>3.40%</td>
+                <td><span class="badge badge-neutral">Evaluated</span></td>
               </tr>
               <tr>
-                <td class="p-3">Random Forest (50 Trees)</td>
-                <td class="p-3">75.30%</td>
-                <td class="p-3">0.9028</td>
-                <td class="p-3">5.45</td>
-                <td class="p-3">4.10%</td>
-                <td class="p-3"><span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-[10px] font-semibold border border-slate-300">Evaluated</span></td>
+                <td>Random Forest (50 Trees)</td>
+                <td>75.30%</td>
+                <td>0.9028</td>
+                <td>5.45</td>
+                <td>4.10%</td>
+                <td><span class="badge badge-neutral">Evaluated</span></td>
               </tr>
               <tr>
-                <td class="p-3">Ridge Regression (alpha=10.0)</td>
-                <td class="p-3 text-slate-400">—</td>
-                <td class="p-3">0.8927</td>
-                <td class="p-3">6.12</td>
-                <td class="p-3">1.10%</td>
-                <td class="p-3"><span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-[10px] font-semibold border border-slate-300">Evaluated</span></td>
+                <td>Ridge Regression (alpha=10.0)</td>
+                <td style="color:#94a3b8;">—</td>
+                <td>0.8927</td>
+                <td>6.12</td>
+                <td>1.10%</td>
+                <td><span class="badge badge-neutral">Evaluated</span></td>
               </tr>
               <tr>
-                <td class="p-3">Linear OLS Regression</td>
-                <td class="p-3 text-slate-400">—</td>
-                <td class="p-3">0.8928</td>
-                <td class="p-3">6.15</td>
-                <td class="p-3">1.12%</td>
-                <td class="p-3"><span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-[10px] font-semibold border border-slate-300">Baseline</span></td>
+                <td>Linear OLS Regression</td>
+                <td style="color:#94a3b8;">—</td>
+                <td>0.8928</td>
+                <td>6.15</td>
+                <td>1.12%</td>
+                <td><span class="badge badge-neutral">Baseline</span></td>
               </tr>
             </tbody>
           </table>
         </div>
 
-        <!-- SHAP Ranking -->
-        <div class="pt-3 border-t border-slate-200 space-y-3">
-          <h3 class="font-bold text-xs uppercase tracking-wider text-slate-600">Feature Importance Ranking (Permutation &amp; Tree Gain)</h3>
-          
-          <div class="space-y-2.5 text-xs">
-            <div>
-              <div class="flex justify-between mb-1">
-                <span class="font-semibold text-slate-800">1. Root-Zone Soil Moisture (`soil_moisture_pct`)</span>
-                <span class="font-mono font-bold text-emerald-700">71.05% Importance</span>
-              </div>
-              <div class="h-2 w-full bg-slate-100 rounded overflow-hidden">
-                <div class="h-full bg-emerald-600 rounded" style="width: 71.05%"></div>
-              </div>
-            </div>
+        <div class="shap-section">
+          <h3 class="eyebrow" style="color:#475569; margin-bottom:10px;">Feature Importance Ranking (Permutation &amp; Tree Gain)</h3>
 
-            <div>
-              <div class="flex justify-between mb-1">
-                <span class="font-semibold text-slate-800">2. Crop Critical Moisture Threshold (`crop_critical_sm`)</span>
-                <span class="font-mono font-bold text-teal-700">8.88% Importance</span>
-              </div>
-              <div class="h-2 w-full bg-slate-100 rounded overflow-hidden">
-                <div class="h-full bg-teal-600 rounded" style="width: 8.88%"></div>
-              </div>
+          <div class="shap-item">
+            <div class="shap-label-row">
+              <span>1. Root-Zone Soil Moisture (<code>soil_moisture_pct</code>)</span>
+              <span style="color:#047857;">71.05% Importance</span>
             </div>
+            <div class="shap-track"><div class="shap-fill" style="width:71.05%; background-color:#059669;"></div></div>
+          </div>
 
-            <div>
-              <div class="flex justify-between mb-1">
-                <span class="font-semibold text-slate-800">3. FAO WaPOR Evapotranspiration (`wapor_aeti_mm_day`)</span>
-                <span class="font-mono font-bold text-blue-700">7.34% Importance</span>
-              </div>
-              <div class="h-2 w-full bg-slate-100 rounded overflow-hidden">
-                <div class="h-full bg-blue-600 rounded" style="width: 7.34%"></div>
-              </div>
+          <div class="shap-item">
+            <div class="shap-label-row">
+              <span>2. Crop Critical Moisture Threshold (<code>crop_critical_sm</code>)</span>
+              <span style="color:#0f766e;">8.88% Importance</span>
             </div>
+            <div class="shap-track"><div class="shap-fill" style="width:8.88%; background-color:#0d9488;"></div></div>
+          </div>
 
-            <div>
-              <div class="flex justify-between mb-1">
-                <span class="font-semibold text-slate-800">4. Ambient Air Temperature (`temperature_c`)</span>
-                <span class="font-mono font-bold text-orange-700">3.28% Importance</span>
-              </div>
-              <div class="h-2 w-full bg-slate-100 rounded overflow-hidden">
-                <div class="h-full bg-orange-600 rounded" style="width: 3.28%"></div>
-              </div>
+          <div class="shap-item">
+            <div class="shap-label-row">
+              <span>3. FAO WaPOR Evapotranspiration (<code>wapor_aeti_mm_day</code>)</span>
+              <span style="color:#1d4ed8;">7.34% Importance</span>
             </div>
+            <div class="shap-track"><div class="shap-fill" style="width:7.34%; background-color:#2563eb;"></div></div>
+          </div>
+
+          <div class="shap-item">
+            <div class="shap-label-row">
+              <span>4. Ambient Air Temperature (<code>temperature_c</code>)</span>
+              <span style="color:#c2410c;">3.28% Importance</span>
+            </div>
+            <div class="shap-track"><div class="shap-fill" style="width:3.28%; background-color:#ea580c;"></div></div>
           </div>
         </div>
-
       </div>
-
     </section>
 
-    <!-- ===================================================================== -->
-    <!-- TAB 5: DATABASE AUDIT TRAIL                                           -->
-    <!-- ===================================================================== -->
-    <section id="tab-audit" class="tab-content hidden space-y-4">
-      
-      <div class="bg-white border border-slate-300 rounded-md p-5 shadow-xs space-y-4">
-        <div class="flex flex-wrap items-center justify-between pb-3 border-b border-slate-200 gap-3">
+    <!-- TAB 5: DATABASE AUDIT TRAIL -->
+    <section id="tab-audit" class="tab-content hidden">
+      <div class="card">
+        <div class="card-header">
           <div>
-            <h2 class="text-sm font-bold text-slate-900">Relational SQL Database Audit Trail</h2>
-            <p class="text-xs text-slate-500">Live query records from the `predictions` table (`crop_stress_database.sqlite3`)</p>
+            <h2 class="card-title">Relational SQL Database Audit Trail</h2>
+            <p class="card-subtitle">Live query records from the <code>predictions</code> table (<code>crop_stress_database.sqlite3</code>)</p>
           </div>
-          <div class="flex items-center gap-2">
-            <button onclick="fetchHistoryFromBackend()" class="btn-classic-secondary text-xs flex items-center gap-1.5">
+          <div class="filter-controls">
+            <button onclick="fetchHistoryFromBackend()" class="btn-classic-secondary">
               <span>🔄</span> <span>Sync from DB</span>
             </button>
-            <span id="auditDbBadge" class="px-2.5 py-1 rounded bg-slate-100 text-slate-700 font-mono text-xs font-semibold border border-slate-300">Relational SQL</span>
+            <span id="auditDbBadge" class="badge badge-neutral">SQLite3</span>
           </div>
         </div>
 
-        <div class="overflow-x-auto border border-slate-200 rounded">
-          <table class="w-full text-xs text-left">
-            <thead class="bg-slate-100 text-slate-700 font-bold uppercase tracking-wider text-[10px] border-b border-slate-200">
+        <div class="table-wrap">
+          <table>
+            <thead>
               <tr>
-                <th class="p-2.5">Prediction ID</th>
-                <th class="p-2.5">Plot ID</th>
-                <th class="p-2.5">Crop</th>
-                <th class="p-2.5">Soil Moisture</th>
-                <th class="p-2.5">Temp</th>
-                <th class="p-2.5">Stress Score</th>
-                <th class="p-2.5">Category</th>
-                <th class="p-2.5">Irrigation Priority</th>
-                <th class="p-2.5">Timestamp</th>
+                <th>Prediction ID</th>
+                <th>Plot ID</th>
+                <th>Crop</th>
+                <th>Soil Moisture</th>
+                <th>Temp</th>
+                <th>Stress Score</th>
+                <th>Category</th>
+                <th>Irrigation Priority</th>
+                <th>Timestamp</th>
               </tr>
             </thead>
-            <tbody id="auditTableBody" class="divide-y divide-slate-200 font-mono text-[11px]">
-              <!-- Injected by JavaScript -->
-            </tbody>
+            <tbody id="auditTableBody" style="font-family:Consolas, monospace; font-size:11px;"></tbody>
           </table>
         </div>
       </div>
-
     </section>
 
   </main>
@@ -628,63 +520,51 @@
   <!-- ======================================================================= -->
   <!-- MODAL: OFFICIAL FARMER IRRIGATION ADVISORY SLIP                        -->
   <!-- ======================================================================= -->
-  <div id="slipModal" class="fixed inset-0 bg-black/50 backdrop-blur-xs z-50 flex items-center justify-center p-4 hidden">
-    <div id="slipModalContent" class="bg-white text-slate-900 rounded-md max-w-sm w-full p-6 shadow-xl border-2 border-slate-400 font-sans space-y-4">
-      
-      <!-- Slip Header -->
-      <div class="text-center pb-3 border-b-2 border-dashed border-slate-300">
-        <span class="text-3xl block mb-1">🌾</span>
-        <h3 class="text-lg font-extrabold tracking-tight">KISAN JAL-MITRA</h3>
-        <p class="text-[10px] text-slate-500 uppercase tracking-widest font-bold">Government Irrigation Advisory Slip</p>
+  <div id="slipModal" class="modal-overlay hidden">
+    <div id="slipModalContent" class="modal-box">
+      <div class="slip-header">
+        <span style="font-size:28px; display:block;">🌾</span>
+        <h3>KISAN JAL-MITRA</h3>
+        <p>Government Irrigation Advisory Slip</p>
       </div>
 
-      <!-- Ticket Data -->
-      <div class="text-xs space-y-2 py-1 font-medium">
-        <div class="flex justify-between"><span class="text-slate-500">Ticket ID:</span> <span id="slipModalId" class="font-mono font-bold text-slate-900">KM-7FF374</span></div>
-        <div class="flex justify-between"><span class="text-slate-500">Farmer Plot:</span> <span id="slipModalPlot" class="font-bold text-slate-900">FIELD_0042 (Cotton)</span></div>
-        <div class="flex justify-between"><span class="text-slate-500">Region:</span> <span id="slipModalRegion">Punjab Basin</span></div>
-        <div class="flex justify-between"><span class="text-slate-500">WaPOR Dekad:</span> <span class="font-mono">2025-01-D1 (Satellite)</span></div>
-        <div class="flex justify-between"><span class="text-slate-500">Diagnosed Moisture:</span> <span id="slipModalSm" class="font-bold text-orange-700">21.0%</span></div>
-        <div class="flex justify-between"><span class="text-slate-500">Recommended Depth:</span> <span id="slipModalWater" class="font-bold text-emerald-800">~35 mm / hectare</span></div>
+      <div class="slip-rows">
+        <div class="slip-row"><span class="slip-row-label">Ticket ID:</span> <strong id="slipModalId" style="font-family:Consolas,monospace;">KM-7FF374</strong></div>
+        <div class="slip-row"><span class="slip-row-label">Farmer Plot:</span> <strong id="slipModalPlot">FIELD_0042 (Cotton)</strong></div>
+        <div class="slip-row"><span class="slip-row-label">Region:</span> <span id="slipModalRegion">Punjab Basin</span></div>
+        <div class="slip-row"><span class="slip-row-label">WaPOR Dekad:</span> <span style="font-family:Consolas,monospace;">2025-01-D1 (Satellite)</span></div>
+        <div class="slip-row"><span class="slip-row-label">Diagnosed Moisture:</span> <strong id="slipModalSm" style="color:#c2410c;">21.0%</strong></div>
+        <div class="slip-row"><span class="slip-row-label">Recommended Depth:</span> <strong id="slipModalWater" style="color:#065f46;">~35 mm / hectare</strong></div>
       </div>
 
-      <!-- Recommendation Card -->
-      <div id="slipModalBox" class="p-3 rounded border border-orange-300 bg-orange-50 text-center space-y-1">
-        <div class="text-[10px] uppercase font-bold text-orange-900">Recommended Irrigation Action</div>
-        <div id="slipModalPriority" class="text-sm font-bold text-orange-950">HIGH PRIORITY (Within 48 Hours)</div>
-        <div id="slipModalDetail" class="text-[11px] text-orange-900 leading-tight">Apply ~35 mm depth of water to prevent permanent crop wilting.</div>
+      <div id="slipModalBox" class="slip-box slip-box-high">
+        <div style="font-size:10px; text-transform:uppercase; font-weight:700; color:#7c2d12;">Recommended Irrigation Action</div>
+        <div id="slipModalPriority" style="font-size:14px; font-weight:700; color:#431407; margin:3px 0;">HIGH PRIORITY (Within 48 Hours)</div>
+        <div id="slipModalDetail" style="font-size:11px; color:#7c2d12; line-height:1.35;">Apply ~35 mm depth of water to prevent permanent crop wilting.</div>
       </div>
 
-      <!-- Verification Stamp -->
-      <div class="pt-3 border-t-2 border-dashed border-slate-300 text-[10px] text-center text-slate-500 space-y-0.5">
-        <p class="font-semibold">National Decision Support System • FAO-56 Standard</p>
-        <p class="font-mono text-[9px] text-slate-400">https://kisan-jal-mitra.onrender.com</p>
+      <div class="slip-footer">
+        <div style="font-weight:600;">National Decision Support System • FAO-56 Standard</div>
+        <div style="font-family:Consolas,monospace; font-size:9px; color:#94a3b8;">https://kisan-jal-mitra.onrender.com</div>
       </div>
 
-      <!-- Classic Buttons -->
-      <div class="flex gap-2 pt-2 no-print">
-        <button onclick="window.print()" class="btn-classic-primary flex-1 text-xs flex items-center justify-center gap-1.5">
+      <div class="slip-buttons no-print">
+        <button onclick="window.print()" class="btn-classic-primary" style="flex:1;">
           <span>🖨️</span> <span>Print Ticket</span>
         </button>
-        <button onclick="toggleSlipModal(false)" class="btn-classic-secondary text-xs">
+        <button onclick="toggleSlipModal(false)" class="btn-classic-secondary">
           Close
         </button>
       </div>
-
     </div>
   </div>
 
-  <!-- Standard Notification Alert -->
-  <div id="toastNotification" class="fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-200 pointer-events-none">
-    <div class="bg-slate-900 text-white px-4 py-2.5 rounded shadow-lg border border-slate-700 flex items-center gap-2 text-xs font-medium">
-      <span id="toastIcon">✅</span>
-      <span id="toastMessage">Action completed successfully</span>
-    </div>
+  <!-- Toast Notification -->
+  <div id="toastNotification" class="toast-box">
+    <span id="toastIcon">✅</span>
+    <span id="toastMessage">Action completed successfully</span>
   </div>
 
-  <!-- ======================================================================= -->
-  <!-- JAVASCRIPT DECISION ENGINE & API BRIDGE                                 -->
-  <!-- ======================================================================= -->
-  <script src="static/app.js?v=3"></script>
+  <script src="static/app.js?v=4"></script>
 </body>
 </html>

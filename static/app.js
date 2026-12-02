@@ -31,9 +31,9 @@ function showToast(message, icon = "✅") {
   const toast = document.getElementById('toastNotification');
   document.getElementById('toastIcon').innerText = icon;
   document.getElementById('toastMessage').innerText = message;
-  toast.classList.remove('translate-y-20', 'opacity-0');
+  toast.classList.add('toast-show');
   setTimeout(() => {
-    toast.classList.add('translate-y-20', 'opacity-0');
+    toast.classList.remove('toast-show');
   }, 2500);
 }
 
@@ -59,31 +59,29 @@ function renderParcels(filterList = null) {
   const parcels = filterList || SAMPLE_PARCELS;
 
   parcels.forEach(p => {
-    let badgeColor = "bg-emerald-100 text-emerald-800 border-emerald-300";
-    if (p.cat === "Medium") badgeColor = "bg-amber-100 text-amber-800 border-amber-300";
-    if (p.cat === "High") badgeColor = "bg-orange-100 text-orange-800 border-orange-300";
-    if (p.cat === "Critical") badgeColor = "bg-red-100 text-red-800 border-red-300";
+    let badgeColor = "badge-low";
+    if (p.cat === "Medium") badgeColor = "badge-medium";
+    if (p.cat === "High") badgeColor = "badge-high";
+    if (p.cat === "Critical") badgeColor = "badge-critical";
 
     const card = document.createElement('div');
-    card.className = "bg-white border border-slate-300 rounded-md p-4 shadow-xs hover:border-emerald-600 transition space-y-2.5 cursor-pointer";
+    card.className = "parcel-card";
     card.onclick = () => loadParcelIntoSimulator(p);
     card.innerHTML = `
-      <div class="flex items-center justify-between border-b border-slate-100 pb-2">
-        <span class="font-bold text-xs text-slate-900 font-mono">${p.id}</span>
-        <span class="px-2 py-0.5 rounded text-[10px] font-bold border ${badgeColor}">${p.cat.toUpperCase()}</span>
+      <div class="parcel-card-top">
+        <span class="parcel-id">${p.id}</span>
+        <span class="badge ${badgeColor}">${p.cat.toUpperCase()}</span>
       </div>
       <div>
-        <div class="font-bold text-xs text-slate-800">${p.crop} (${p.stage})</div>
-        <div class="text-slate-500 text-[11px]">${p.region}</div>
+        <div class="parcel-crop">${p.crop} (${p.stage})</div>
+        <div class="parcel-region">${p.region}</div>
       </div>
-      <div class="grid grid-cols-2 gap-2 text-xs font-mono bg-slate-50 p-2 rounded border border-slate-200">
-        <div><span class="text-slate-400">Moisture:</span> <strong>${p.sm}%</strong></div>
-        <div><span class="text-slate-400">Temp:</span> <strong>${p.temp}°C</strong></div>
+      <div class="parcel-metrics">
+        <div><span>Moisture:</span> <strong>${p.sm}%</strong></div>
+        <div><span>Temp:</span> <strong>${p.temp}°C</strong></div>
       </div>
-      <div class="text-[11px] text-slate-600 leading-snug line-clamp-2">
-        ${p.action}
-      </div>
-      <button class="btn-classic-secondary w-full text-xs font-semibold py-1.5 mt-1">
+      <div class="parcel-action-text">${p.action}</div>
+      <button class="btn-classic-secondary btn-full">
         Load into Simulator →
       </button>
     `;
@@ -196,33 +194,33 @@ function runLiveInference() {
 
   if (score < 25) {
     badgeEl.innerText = "LOW STRESS";
-    badgeEl.className = "px-2.5 py-0.5 rounded text-xs font-bold bg-emerald-100 text-emerald-900 border border-emerald-300";
-    scoreEl.className = "text-5xl font-extrabold font-mono text-emerald-700";
-    barEl.className = "h-full bg-emerald-600 transition-all duration-200";
+    badgeEl.className = "badge badge-low";
+    scoreEl.className = "score-number score-low";
+    barEl.className = "progress-fill fill-low";
     prioEl.innerText = "Priority: Low (Adequate Moisture)";
     actEl.innerText = "Optimal root-zone moisture maintained. Defer irrigation cycle until next satellite dekad.";
     volEl.innerText = "0 mm (Defer Irrigation)";
   } else if (score < 50) {
     badgeEl.innerText = "MEDIUM STRESS";
-    badgeEl.className = "px-2.5 py-0.5 rounded text-xs font-bold bg-amber-100 text-amber-900 border border-amber-300";
-    scoreEl.className = "text-5xl font-extrabold font-mono text-amber-700";
-    barEl.className = "h-full bg-amber-600 transition-all duration-200";
+    badgeEl.className = "badge badge-medium";
+    scoreEl.className = "score-number score-medium";
+    barEl.className = "progress-fill fill-medium";
     prioEl.innerText = "Priority: Moderate (Monitor 3-5 days)";
     actEl.innerText = "Soil moisture depletion detected. Plan a light top-up irrigation within 3 to 5 days.";
     volEl.innerText = "~20 mm / hectare";
   } else if (score < 75) {
     badgeEl.innerText = "HIGH STRESS";
-    badgeEl.className = "px-2.5 py-0.5 rounded text-xs font-bold bg-orange-100 text-orange-900 border border-orange-300";
-    scoreEl.className = "text-5xl font-extrabold font-mono text-orange-700";
-    barEl.className = "h-full bg-orange-600 transition-all duration-200";
+    badgeEl.className = "badge badge-high";
+    scoreEl.className = "score-number score-high";
+    barEl.className = "progress-fill fill-high";
     prioEl.innerText = "Priority: High (Within 48 Hours)";
     actEl.innerText = "Schedule full irrigation cycle immediately; crop approaching permanent wilting point.";
     volEl.innerText = "~35 mm / hectare";
   } else {
     badgeEl.innerText = "CRITICAL EMERGENCY";
-    badgeEl.className = "px-2.5 py-0.5 rounded text-xs font-bold bg-red-100 text-red-900 border border-red-300";
-    scoreEl.className = "text-5xl font-extrabold font-mono text-red-700";
-    barEl.className = "h-full bg-red-600 transition-all duration-200";
+    badgeEl.className = "badge badge-critical";
+    scoreEl.className = "score-number score-critical";
+    barEl.className = "progress-fill fill-critical";
     prioEl.innerText = "Priority: Critical (Emergency Today)";
     actEl.innerText = "Trigger emergency irrigation today to prevent permanent crop wilting and irreversible yield loss!";
     volEl.innerText = "~50 mm / hectare";
@@ -329,17 +327,16 @@ function renderAuditLogs() {
   tbody.innerHTML = "";
   auditLogs.forEach(log => {
     const tr = document.createElement('tr');
-    tr.className = "hover:bg-slate-50 transition";
     tr.innerHTML = `
-      <td class="p-2.5 font-bold text-emerald-700 font-mono">${log.id}</td>
-      <td class="p-2.5">${log.field}</td>
-      <td class="p-2.5 font-semibold">${log.crop}</td>
-      <td class="p-2.5">${log.sm}%</td>
-      <td class="p-2.5">${log.temp}°C</td>
-      <td class="p-2.5 font-bold">${log.score}</td>
-      <td class="p-2.5"><span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-100 border border-slate-300">${log.cat}</span></td>
-      <td class="p-2.5">${log.prio}</td>
-      <td class="p-2.5 text-slate-400">${log.time}</td>
+      <td style="font-weight:700; color:#047857;">${log.id}</td>
+      <td>${log.field}</td>
+      <td style="font-weight:600;">${log.crop}</td>
+      <td>${log.sm}%</td>
+      <td>${log.temp}°C</td>
+      <td style="font-weight:700;">${log.score}</td>
+      <td><span class="badge badge-neutral" style="font-size:10px;">${log.cat}</span></td>
+      <td>${log.prio}</td>
+      <td style="color:#64748b;">${log.time}</td>
     `;
     tbody.appendChild(tr);
   });
@@ -386,13 +383,13 @@ function openSlipModalCurrent() {
 
   const box = document.getElementById('slipModalBox');
   if (score < 25) {
-    box.className = "p-3 rounded border border-emerald-300 bg-emerald-50 text-center space-y-1";
+    box.className = "slip-box slip-box-low";
   } else if (score < 50) {
-    box.className = "p-3 rounded border border-amber-300 bg-amber-50 text-center space-y-1";
+    box.className = "slip-box slip-box-medium";
   } else if (score < 75) {
-    box.className = "p-3 rounded border border-orange-300 bg-orange-50 text-center space-y-1";
+    box.className = "slip-box slip-box-high";
   } else {
-    box.className = "p-3 rounded border border-red-300 bg-red-50 text-center space-y-1";
+    box.className = "slip-box slip-box-critical";
   }
 
   toggleSlipModal(true);
