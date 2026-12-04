@@ -430,6 +430,29 @@ def get_prediction_history(limit: int = 20) -> list:
     return rows
 
 
+def clear_prediction_history() -> dict:
+    """Clears all saved predictions from SQLite (and MySQL if DB_BACKEND=mysql)."""
+    deleted_sqlite = 0
+    conn = sqlite3.connect(DB_FILE)
+    cursor = conn.cursor()
+    cursor.execute("SELECT COUNT(*) FROM predictions")
+    deleted_sqlite = cursor.fetchone()[0]
+    cursor.execute("DELETE FROM predictions")
+    conn.commit()
+    conn.close()
+
+    if DB_BACKEND == "mysql":
+        try:
+            conn_m = get_mysql_connection()
+            with conn_m.cursor() as cursor_m:
+                cursor_m.execute("DELETE FROM predictions")
+            conn_m.close()
+        except Exception as err:
+            print(f"[MySQL Clear Warning] {err}")
+
+    return {"deleted_count": deleted_sqlite, "database_backend": DB_BACKEND}
+
+
 # ==============================================================================
 # 2. LOAD TRAINED MACHINE LEARNING MODEL (.pkl)
 # ==============================================================================
@@ -894,6 +917,16 @@ if FASTAPI_AVAILABLE:
             "history": logs
         }
 
+    @app.post("/api/clear-history", summary="Clear All Prediction Logs from Database")
+    @app.delete("/api/history", summary="Delete All Prediction Logs from Database")
+    def clear_history_endpoint():
+        res = clear_prediction_history()
+        return {
+            "status": "SUCCESS",
+            "message": f"Cleared {res['deleted_count']} prediction records.",
+            **res
+        }
+
 
 # ==============================================================================
 # 5. SERVER ENTRYPOINT & STANDALONE RUNNER
@@ -1157,6 +1190,9 @@ if __name__ == "__main__":
                         self._send_json({"status": "SUCCESS", "token": f"kjm_tok_{uuid.uuid4().hex[:16]}", "user": user})
                     except Exception as exc:
                         self._send_json({"detail": str(exc)}, code=400)
+                elif path == "/api/clear-history":
+                    res = clear_prediction_history()
+                    self._send_json({"status": "SUCCESS", "message": f"Cleared {res['deleted_count']} prediction records.", **res})
                 else:
                     self.send_response(404)
                     self.end_headers()

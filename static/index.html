@@ -490,6 +490,9 @@
             <button onclick="fetchHistoryFromBackend()" class="btn-classic-secondary">
               <span>🔄</span> <span>Sync from DB</span>
             </button>
+            <button onclick="clearPredictionHistory()" class="btn-classic-secondary" style="color:#b91c1c; border-color:#fca5a5;">
+              <span>🗑️</span> <span>Clear Predictions</span>
+            </button>
             <span id="auditDbBadge" class="badge badge-neutral">SQLite3</span>
           </div>
         </div>
@@ -565,6 +568,6 @@
     <span id="toastMessage">Action completed successfully</span>
   </div>
 
-  <script src="app.js?v=4"></script>
+  <script src="app.js?v=5"></script>
 </body>
 </html>

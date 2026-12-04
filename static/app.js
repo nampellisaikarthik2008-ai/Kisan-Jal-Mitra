@@ -298,7 +298,7 @@ async function fetchHistoryFromBackend() {
     const res = await fetch('/api/history?limit=15', { headers: { 'Accept': 'application/json' } });
     if (res.ok) {
       const data = await res.json();
-      if (data.history && data.history.length > 0) {
+      if (data.history) {
         auditLogs = data.history.map(row => ({
           id: row.prediction_id,
           field: row.field_id,
@@ -320,6 +320,30 @@ async function fetchHistoryFromBackend() {
     console.warn("Could not sync history from backend", e);
   }
   renderAuditLogs();
+}
+
+async function clearPredictionHistory() {
+  if (!confirm("Are you sure you want to clear all saved predictions from the database?")) {
+    return;
+  }
+  try {
+    const res = await fetch('/api/clear-history', {
+      method: 'POST',
+      headers: { 'Accept': 'application/json' }
+    });
+    if (res.ok) {
+      const data = await res.json();
+      auditLogs = [];
+      renderAuditLogs();
+      showToast(data.message || "All predictions cleared!", "🗑️");
+      return;
+    }
+  } catch (e) {
+    console.warn("API offline; cleared local view", e);
+  }
+  auditLogs = [];
+  renderAuditLogs();
+  showToast("Prediction list cleared!", "🗑️");
 }
 
 function renderAuditLogs() {
