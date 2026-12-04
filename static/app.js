@@ -232,10 +232,15 @@ async function savePredictionToDatabase() {
   const temp = parseFloat(document.getElementById('input_temp').value);
   const aeti = parseFloat(document.getElementById('input_aeti').value);
   const pcp = parseFloat(document.getElementById('input_pcp').value);
-  const crop = document.getElementById('simCropSelect').value;
-  const score = parseFloat(document.getElementById('simScore').innerText);
-  const prio = document.getElementById('simPriority').innerText.replace('Priority: ', '');
-  const badge = document.getElementById('simBadge').innerText;
+  const select = document.getElementById('simCropSelect');
+  const crop = select.value;
+  const crit_sm = parseFloat(select.options[select.selectedIndex].getAttribute('data-crit') || 35.0);
+  const user = getCurrentUser();
+  const fieldId = (user && user.assigned_field_id) ? user.assigned_field_id : "SIM_PARCEL";
+
+  let score = parseFloat(document.getElementById('simScore').innerText);
+  let prio = document.getElementById('simPriority').innerText.replace('Priority: ', '');
+  let badge = document.getElementById('simBadge').innerText;
   const btnText = document.getElementById('saveBtnText');
 
   btnText.innerText = "Saving to SQL...";
@@ -246,7 +251,7 @@ async function savePredictionToDatabase() {
   // Attempt live POST to FastAPI /api/predict
   try {
     const payload = {
-      field_id: "SIM_PARCEL",
+      field_id: fieldId,
       crop_type: crop,
       soil_moisture_pct: sm,
       temperature_c: temp,
@@ -255,7 +260,7 @@ async function savePredictionToDatabase() {
       wapor_pcp_mm_day: pcp,
       wapor_aeti_mm_day: aeti,
       wapor_npp_gc_m2_day: 2.10,
-      crop_critical_sm: 35.0
+      crop_critical_sm: crit_sm
     };
 
     const res = await fetch('/api/predict', {
@@ -268,6 +273,18 @@ async function savePredictionToDatabase() {
       const data = await res.json();
       newId = data.prediction_id || newId;
       now = data.timestamp || now;
+      if (typeof data.stress_risk_score === 'number') {
+        score = data.stress_risk_score;
+        badge = data.stress_risk_category || badge;
+        prio = data.irrigation_priority || prio;
+        document.getElementById('simScore').innerText = score.toFixed(1);
+        document.getElementById('simBar').style.width = score + '%';
+        document.getElementById('simBadge').innerText = badge.toUpperCase();
+        document.getElementById('simPriority').innerText = 'Priority: ' + prio;
+        if (data.recommended_action) {
+          document.getElementById('simAction').innerText = data.recommended_action;
+        }
+      }
       document.getElementById('dbStorageLabel').innerText = `Active DB: ${data.database_backend || 'SQLite3'}`;
     }
   } catch (err) {
@@ -276,7 +293,7 @@ async function savePredictionToDatabase() {
 
   auditLogs.unshift({
     id: newId,
-    field: "SIM_PARCEL",
+    field: fieldId,
     crop: crop,
     sm: sm,
     temp: temp,
