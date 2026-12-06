@@ -161,6 +161,54 @@ function applyPreset(type) {
   runLiveInference();
 }
 
+let liveInferenceTimer = null;
+let liveInferenceSeq = 0;
+
+function applyPredictionToUI(score, cat, prio, act, modelUsed) {
+  const scoreEl = document.getElementById('simScore');
+  const barEl = document.getElementById('simBar');
+  const badgeEl = document.getElementById('simBadge');
+  const prioEl = document.getElementById('simPriority');
+  const actEl = document.getElementById('simAction');
+  const volEl = document.getElementById('simWaterVol');
+  const modelEl = document.getElementById('simModelLabel');
+
+  scoreEl.innerText = score.toFixed(1);
+  barEl.style.width = score + '%';
+
+  if (score < 25) {
+    badgeEl.innerText = (cat || "LOW") + " STRESS";
+    badgeEl.className = "badge badge-low";
+    scoreEl.className = "score-number score-low";
+    barEl.className = "progress-fill fill-low";
+    volEl.innerText = "0 mm (Defer Irrigation)";
+  } else if (score < 45) {
+    badgeEl.innerText = (cat || "MEDIUM") + " STRESS";
+    badgeEl.className = "badge badge-medium";
+    scoreEl.className = "score-number score-medium";
+    barEl.className = "progress-fill fill-medium";
+    volEl.innerText = "~20 mm / hectare";
+  } else if (score < 70) {
+    badgeEl.innerText = (cat || "HIGH") + " STRESS";
+    badgeEl.className = "badge badge-high";
+    scoreEl.className = "score-number score-high";
+    barEl.className = "progress-fill fill-high";
+    volEl.innerText = "~35 mm / hectare";
+  } else {
+    badgeEl.innerText = "CRITICAL EMERGENCY";
+    badgeEl.className = "badge badge-critical";
+    scoreEl.className = "score-number score-critical";
+    barEl.className = "progress-fill fill-critical";
+    volEl.innerText = "~50 mm / hectare";
+  }
+
+  prioEl.innerText = "Priority: " + prio;
+  actEl.innerText = act;
+  if (modelEl && modelUsed) {
+    modelEl.innerText = modelUsed;
+  }
+}
+
 function runLiveInference() {
   const sm = parseFloat(document.getElementById('input_sm').value);
   const temp = parseFloat(document.getElementById('input_temp').value);
@@ -168,63 +216,67 @@ function runLiveInference() {
   const pcp = parseFloat(document.getElementById('input_pcp').value);
 
   const select = document.getElementById('simCropSelect');
-  const crit_sm = parseFloat(select.options[select.selectedIndex].getAttribute('data-crit') || 35.0);
+  const crop = select.value;
+  const crit_sm = parseFloat(select.options[select.selectedIndex].getAttribute('data-crit') || 32.0);
+  const stageEl = document.getElementById('simGrowthStage');
+  const growth_stage = stageEl ? stageEl.value : "Vegetative";
 
   document.getElementById('label_sm').innerText = sm.toFixed(1) + '%';
   document.getElementById('label_temp').innerText = temp.toFixed(1) + '°C';
   document.getElementById('label_aeti').innerText = aeti.toFixed(2) + ' mm';
   document.getElementById('label_pcp').innerText = pcp.toFixed(2) + ' mm';
 
-  // Decision Tree Inference
-  const deficit = Math.max(0, 1.0 - (sm / crit_sm));
-  const tempPenalty = Math.max(0, (temp - 30.0) * 1.5);
-  const etPenalty = Math.max(0, (aeti - pcp) * 3.8);
-  let score = (deficit * 70.0) + tempPenalty + etPenalty;
-  score = Math.min(100.0, Math.max(0.0, score));
+  const user = getCurrentUser();
+  const fieldId = (user && user.assigned_field_id) ? user.assigned_field_id : "SIM_PARCEL_01";
 
-  const scoreEl = document.getElementById('simScore');
-  const barEl = document.getElementById('simBar');
-  const badgeEl = document.getElementById('simBadge');
-  const prioEl = document.getElementById('simPriority');
-  const actEl = document.getElementById('simAction');
-  const volEl = document.getElementById('simWaterVol');
+  clearTimeout(liveInferenceTimer);
+  const seq = ++liveInferenceSeq;
+  liveInferenceTimer = setTimeout(async () => {
+    try {
+      const res = await fetch('/api/predict', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+        body: JSON.stringify({
+          field_id: fieldId,
+          crop_type: crop,
+          growth_stage: growth_stage,
+          soil_moisture_pct: sm,
+          temperature_c: temp,
+          humidity_pct: 55.0,
+          rainfall_mm: pcp * 10.0,
+          wapor_pcp_mm_day: pcp,
+          wapor_aeti_mm_day: aeti,
+          wapor_npp_gc_m2_day: 2.10,
+          crop_critical_sm: crit_sm,
+          save: false
+        })
+      });
+      if (res.ok && seq === liveInferenceSeq) {
+        const data = await res.json();
+        applyPredictionToUI(
+          data.stress_risk_score,
+          data.stress_risk_category.toUpperCase(),
+          data.irrigation_priority,
+          data.recommended_action,
+          data.model_used
+        );
+        return;
+      }
+    } catch (err) {
+      console.warn("Live API preview unavailable; using offline fallback", err);
+    }
 
-  scoreEl.innerText = score.toFixed(1);
-  barEl.style.width = score + '%';
-
-  if (score < 25) {
-    badgeEl.innerText = "LOW STRESS";
-    badgeEl.className = "badge badge-low";
-    scoreEl.className = "score-number score-low";
-    barEl.className = "progress-fill fill-low";
-    prioEl.innerText = "Priority: Low (Adequate Moisture)";
-    actEl.innerText = "Optimal root-zone moisture maintained. Defer irrigation cycle until next satellite dekad.";
-    volEl.innerText = "0 mm (Defer Irrigation)";
-  } else if (score < 50) {
-    badgeEl.innerText = "MEDIUM STRESS";
-    badgeEl.className = "badge badge-medium";
-    scoreEl.className = "score-number score-medium";
-    barEl.className = "progress-fill fill-medium";
-    prioEl.innerText = "Priority: Moderate (Monitor 3-5 days)";
-    actEl.innerText = "Soil moisture depletion detected. Plan a light top-up irrigation within 3 to 5 days.";
-    volEl.innerText = "~20 mm / hectare";
-  } else if (score < 75) {
-    badgeEl.innerText = "HIGH STRESS";
-    badgeEl.className = "badge badge-high";
-    scoreEl.className = "score-number score-high";
-    barEl.className = "progress-fill fill-high";
-    prioEl.innerText = "Priority: High (Within 48 Hours)";
-    actEl.innerText = "Schedule full irrigation cycle immediately; crop approaching permanent wilting point.";
-    volEl.innerText = "~35 mm / hectare";
-  } else {
-    badgeEl.innerText = "CRITICAL EMERGENCY";
-    badgeEl.className = "badge badge-critical";
-    scoreEl.className = "score-number score-critical";
-    barEl.className = "progress-fill fill-critical";
-    prioEl.innerText = "Priority: Critical (Emergency Today)";
-    actEl.innerText = "Trigger emergency irrigation today to prevent permanent crop wilting and irreversible yield loss!";
-    volEl.innerText = "~50 mm / hectare";
-  }
+    if (seq !== liveInferenceSeq) return;
+    const deficit = Math.max(0, 1.0 - (sm / crit_sm));
+    const tempPenalty = Math.max(0, (temp - 30.0) * 1.5);
+    const etPenalty = Math.max(0, (aeti - pcp) * 4.0);
+    const score = Math.min(100.0, Math.max(0.0, (deficit * 70.0) + tempPenalty + etPenalty));
+    let cat = "LOW", prio = "Low (Adequate Moisture)", act = "Optimal moisture maintained.";
+    if (score >= 70) { cat = "CRITICAL"; prio = "Critical (Immediate Action Required)"; act = "Trigger emergency irrigation immediately."; }
+    else if (score >= 45) { cat = "HIGH"; prio = "High (Within 48h)"; act = "Schedule full irrigation cycle within 48h."; }
+    else if (score >= 25) { cat = "MEDIUM"; prio = "Moderate (Monitor 3-5 days)"; act = "Monitor soil depletion; plan top-up irrigation."; }
+    applyPredictionToUI(score, cat, prio, act, "Offline Agronomic Fallback");
+  }, 120);
 }
 
 async function savePredictionToDatabase() {
@@ -248,11 +300,14 @@ async function savePredictionToDatabase() {
   let newId = "PRED_" + Math.random().toString(16).substring(2, 10).toUpperCase();
   let now = new Date().toISOString().replace('T', ' ').substring(0, 19);
 
-  // Attempt live POST to FastAPI /api/predict
+  // Attempt live POST to FastAPI /api/predict (save: true)
+  const stageEl = document.getElementById('simGrowthStage');
+  const growth_stage = stageEl ? stageEl.value : "Vegetative";
   try {
     const payload = {
       field_id: fieldId,
       crop_type: crop,
+      growth_stage: growth_stage,
       soil_moisture_pct: sm,
       temperature_c: temp,
       humidity_pct: 55.0,
@@ -260,7 +315,8 @@ async function savePredictionToDatabase() {
       wapor_pcp_mm_day: pcp,
       wapor_aeti_mm_day: aeti,
       wapor_npp_gc_m2_day: 2.10,
-      crop_critical_sm: crit_sm
+      crop_critical_sm: crit_sm,
+      save: true
     };
 
     const res = await fetch('/api/predict', {
@@ -277,15 +333,8 @@ async function savePredictionToDatabase() {
         score = data.stress_risk_score;
         badge = data.stress_risk_category || badge;
         prio = data.irrigation_priority || prio;
-        document.getElementById('simScore').innerText = score.toFixed(1);
-        document.getElementById('simBar').style.width = score + '%';
-        document.getElementById('simBadge').innerText = badge.toUpperCase();
-        document.getElementById('simPriority').innerText = 'Priority: ' + prio;
-        if (data.recommended_action) {
-          document.getElementById('simAction').innerText = data.recommended_action;
-        }
+        applyPredictionToUI(score, badge.toUpperCase(), prio, data.recommended_action || "", data.model_used);
       }
-      document.getElementById('dbStorageLabel').innerText = `Active DB: ${data.database_backend || 'SQLite3'}`;
     }
   } catch (err) {
     console.warn("API offline; logged client-side", err);
@@ -363,6 +412,110 @@ async function clearPredictionHistory() {
   showToast("Prediction list cleared!", "🗑️");
 }
 
+async function deletePredictionRow(predId) {
+  try {
+    const res = await fetch(`/api/history/${encodeURIComponent(predId)}`, { method: 'DELETE' });
+    if (res.ok) {
+      auditLogs = auditLogs.filter(r => r.id !== predId);
+      renderAuditLogs();
+      showToast(`Deleted prediction ${predId}`, "🗑️");
+      return;
+    }
+  } catch (e) {
+    console.warn("Delete failed", e);
+  }
+}
+
+async function fetchSavedFieldsAndRanking() {
+  try {
+    const [fRes, rRes] = await Promise.all([
+      fetch('/api/saved-fields?limit=50', { headers: { 'Accept': 'application/json' } }),
+      fetch('/api/priority-ranking?limit=15', { headers: { 'Accept': 'application/json' } })
+    ]);
+    if (fRes.ok) {
+      const fData = await fRes.json();
+      const tbody = document.getElementById('savedFieldsTableBody');
+      if (tbody && fData.fields) {
+        tbody.innerHTML = "";
+        fData.fields.forEach(f => {
+          const tr = document.createElement('tr');
+          tr.innerHTML = `
+            <td style="font-weight:700; color:#047857;">${f.field_id}</td>
+            <td>${f.crop_type || '-'}</td>
+            <td>${f.growth_stage || 'Vegetative'}</td>
+            <td>${f.soil_moisture_pct ?? '-'}%</td>
+            <td>${f.crop_critical_sm ?? '-'}%</td>
+            <td>
+              <button onclick="editSavedField('${f.field_id}', ${f.soil_moisture_pct ?? 25})" class="btn-classic-secondary" style="padding:2px 6px; font-size:10px;">Edit</button>
+              <button onclick="deleteSavedField('${f.field_id}')" class="btn-classic-secondary" style="padding:2px 6px; font-size:10px; color:#b91c1c;">Delete</button>
+            </td>
+          `;
+          tbody.appendChild(tr);
+        });
+      }
+    }
+    if (rRes.ok) {
+      const rData = await rRes.json();
+      const rtbody = document.getElementById('rankingTableBody');
+      if (rtbody && rData.ranked_fields) {
+        rtbody.innerHTML = "";
+        rData.ranked_fields.forEach(r => {
+          const tr = document.createElement('tr');
+          tr.innerHTML = `
+            <td style="font-weight:700;">#${r.rank}</td>
+            <td style="font-weight:700; color:#047857;">${r.field_id}</td>
+            <td>${r.crop_type}</td>
+            <td>${r.growth_stage} (×${r.stage_multiplier})</td>
+            <td>${r.soil_moisture_pct}%</td>
+            <td style="font-weight:700;">${r.urgency_score}</td>
+            <td><span class="badge badge-neutral" style="font-size:10px;">${r.stress_risk_category}</span></td>
+          `;
+          rtbody.appendChild(tr);
+        });
+      }
+    }
+  } catch (e) {
+    console.warn("Could not fetch saved fields / ranking", e);
+  }
+}
+
+async function editSavedField(fieldId, currentSm) {
+  const newSmStr = prompt(`Update Soil Moisture (%) for ${fieldId}:`, currentSm);
+  if (newSmStr === null) return;
+  const newSm = parseFloat(newSmStr);
+  if (isNaN(newSm) || newSm < 0 || newSm > 100) {
+    showToast("Invalid soil moisture (must be 0–100%)", "⚠️");
+    return;
+  }
+  try {
+    const res = await fetch(`/api/fields/${encodeURIComponent(fieldId)}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ soil_moisture_pct: newSm })
+    });
+    if (res.ok) {
+      showToast(`Updated ${fieldId} moisture to ${newSm}%`, "✅");
+      fetchSavedFieldsAndRanking();
+    }
+  } catch (e) {
+    console.warn("Update failed", e);
+  }
+}
+
+async function deleteSavedField(fieldId) {
+  if (!confirm(`Delete field ${fieldId} and its linked predictions?`)) return;
+  try {
+    const res = await fetch(`/api/fields/${encodeURIComponent(fieldId)}`, { method: 'DELETE' });
+    if (res.ok) {
+      showToast(`Deleted field ${fieldId}`, "🗑️");
+      fetchSavedFieldsAndRanking();
+      fetchHistoryFromBackend();
+    }
+  } catch (e) {
+    console.warn("Delete field failed", e);
+  }
+}
+
 function renderAuditLogs() {
   const tbody = document.getElementById('auditTableBody');
   tbody.innerHTML = "";
@@ -378,6 +531,7 @@ function renderAuditLogs() {
       <td><span class="badge badge-neutral" style="font-size:10px;">${log.cat}</span></td>
       <td>${log.prio}</td>
       <td style="color:#64748b;">${log.time}</td>
+      <td><button onclick="deletePredictionRow('${log.id}')" class="btn-classic-secondary" style="padding:2px 6px; font-size:10px; color:#b91c1c;">Delete</button></td>
     `;
     tbody.appendChild(tr);
   });
@@ -425,9 +579,9 @@ function openSlipModalCurrent() {
   const box = document.getElementById('slipModalBox');
   if (score < 25) {
     box.className = "slip-box slip-box-low";
-  } else if (score < 50) {
+  } else if (score < 45) {
     box.className = "slip-box slip-box-medium";
-  } else if (score < 75) {
+  } else if (score < 70) {
     box.className = "slip-box slip-box-high";
   } else {
     box.className = "slip-box slip-box-critical";
@@ -478,5 +632,6 @@ window.onload = function() {
   renderAuditLogs();
   checkBackendHealth();
   fetchHistoryFromBackend();
+  fetchSavedFieldsAndRanking();
   showToast(`Welcome, ${user.full_name}!`, "👋");
 };

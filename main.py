@@ -111,9 +111,34 @@ def init_mysql_db():
                 irrigation_priority VARCHAR(50),
                 recommended_action TEXT,
                 model_used VARCHAR(100),
-                timestamp VARCHAR(50)
+                timestamp VARCHAR(50),
+                CONSTRAINT fk_predictions_field
+                    FOREIGN KEY (field_id) REFERENCES fields(field_id)
+                    ON DELETE CASCADE ON UPDATE CASCADE
             )
             """)
+            # Ensure FK exists if table was created earlier without it
+            try:
+                cursor.execute("""
+                    SELECT COUNT(*) FROM information_schema.TABLE_CONSTRAINTS
+                    WHERE TABLE_SCHEMA = %s AND TABLE_NAME = 'predictions' AND CONSTRAINT_TYPE = 'FOREIGN KEY'
+                """, (MYSQL_DATABASE,))
+                if cursor.fetchone()[0] == 0:
+                    cursor.execute("""
+                        INSERT IGNORE INTO fields (field_id, region, crop_type, created_at)
+                        SELECT DISTINCT p.field_id, 'Monitored Basin', p.crop_type, NOW()
+                        FROM predictions p
+                        LEFT JOIN fields f ON p.field_id = f.field_id
+                        WHERE f.field_id IS NULL AND p.field_id IS NOT NULL
+                    """)
+                    cursor.execute("""
+                        ALTER TABLE predictions
+                        ADD CONSTRAINT fk_predictions_field
+                        FOREIGN KEY (field_id) REFERENCES fields(field_id)
+                        ON DELETE CASCADE ON UPDATE CASCADE
+                    """)
+            except Exception as fk_err:
+                print(f"[MySQL Schema Notice] FK check/migration skipped: {fk_err}")
             cursor.execute("""
             CREATE TABLE IF NOT EXISTS users (
                 user_id VARCHAR(50) PRIMARY KEY,
@@ -156,6 +181,7 @@ def init_sqlite_db():
     """Initializes local SQLite tables for fields, predictions, and farmer users."""
     conn = sqlite3.connect(DB_FILE)
     cursor = conn.cursor()
+    cursor.execute("PRAGMA foreign_keys = ON")
 
     # Table 1: Field Telemetry Records
     cursor.execute("""
@@ -180,7 +206,7 @@ def init_sqlite_db():
     )
     """)
 
-    # Table 2: Prediction Audit Logs
+    # Table 2: Prediction Audit Logs (linked to fields via foreign key)
     cursor.execute("""
     CREATE TABLE IF NOT EXISTS predictions (
         prediction_id TEXT PRIMARY KEY,
@@ -193,7 +219,8 @@ def init_sqlite_db():
         irrigation_priority TEXT,
         recommended_action TEXT,
         model_used TEXT,
-        timestamp TEXT
+        timestamp TEXT,
+        FOREIGN KEY (field_id) REFERENCES fields(field_id) ON DELETE CASCADE
     )
     """)
 
@@ -299,11 +326,27 @@ def register_user(full_name: str, username: str, password: str, assigned_field_i
 
 
 def save_prediction_to_db(record: dict) -> bool:
-    """Saves a prediction record into MySQL (if DB_BACKEND=mysql) or SQLite."""
+    """Saves a prediction record into MySQL (if DB_BACKEND=mysql) or SQLite, ensuring FK parent exists."""
+    field_id = record.get("field_id") or "CUSTOM_SIMULATION"
+    crop_type = record.get("crop_type", "Unknown")
+    sm_val = float(record.get("soil_moisture_pct", 0.0))
+    temp_val = float(record.get("temperature_c", 0.0))
+    now_str = record.get("timestamp", datetime.datetime.now().isoformat())
+
     if DB_BACKEND == "mysql":
         try:
             conn = get_mysql_connection()
             with conn.cursor() as cursor:
+                cursor.execute("""
+                INSERT IGNORE INTO fields (
+                    field_id, region, dekad, latitude, longitude, crop_type, soil_type, growth_stage,
+                    soil_moisture_pct, temperature_c, humidity_pct, rainfall_mm,
+                    wapor_pcp_mm_day, wapor_aeti_mm_day, wapor_npp_gc_m2_day, crop_critical_sm, created_at
+                ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, NOW())
+                """, (
+                    field_id, "Monitored Basin", "2025-Live", 0.0, 0.0, crop_type, "Loam",
+                    record.get("growth_stage", "Vegetative"), sm_val, temp_val, 55.0, 0.0, 0.0, 0.45, 2.0, 35.0
+                ))
                 cursor.execute("""
                 INSERT INTO predictions (
                     prediction_id, field_id, crop_type, soil_moisture_pct, temperature_c,
@@ -330,6 +373,17 @@ def save_prediction_to_db(record: dict) -> bool:
 
     conn = sqlite3.connect(DB_FILE)
     cursor = conn.cursor()
+    cursor.execute("PRAGMA foreign_keys = ON")
+    cursor.execute("""
+    INSERT OR IGNORE INTO fields (
+        field_id, region, dekad, latitude, longitude, crop_type, soil_type, growth_stage,
+        soil_moisture_pct, temperature_c, humidity_pct, rainfall_mm,
+        wapor_pcp_mm_day, wapor_aeti_mm_day, wapor_npp_gc_m2_day, crop_critical_sm, created_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    """, (
+        field_id, "Monitored Basin", "2025-Live", 0.0, 0.0, crop_type, "Loam",
+        record.get("growth_stage", "Vegetative"), sm_val, temp_val, 55.0, 0.0, 0.0, 0.45, 2.0, 35.0, now_str
+    ))
     cursor.execute("""
     INSERT INTO predictions (
         prediction_id, field_id, crop_type, soil_moisture_pct, temperature_c,
@@ -453,6 +507,124 @@ def clear_prediction_history() -> dict:
     return {"deleted_count": deleted_sqlite, "database_backend": DB_BACKEND}
 
 
+def get_saved_fields_from_db(limit: int = 100) -> list:
+    """Queries saved field records directly from the SQL database (MySQL or SQLite)."""
+    if DB_BACKEND == "mysql":
+        try:
+            conn = get_mysql_connection(dict_cursor=True)
+            with conn.cursor() as cursor:
+                cursor.execute("SELECT * FROM fields ORDER BY created_at DESC LIMIT %s", (limit,))
+                rows = cursor.fetchall()
+            conn.close()
+            for r in rows:
+                for k, v in r.items():
+                    if hasattr(v, "isoformat"):
+                        r[k] = v.isoformat()
+                    elif isinstance(v, (int, float)) or v is None or isinstance(v, str):
+                        pass
+                    else:
+                        try:
+                            r[k] = float(v)
+                        except Exception:
+                            r[k] = str(v)
+            return rows
+        except Exception as err:
+            print(f"[MySQL Read Fields Fallback -> SQLite] {err}")
+
+    conn = sqlite3.connect(DB_FILE)
+    conn.row_factory = sqlite3.Row
+    cursor = conn.cursor()
+    cursor.execute("SELECT * FROM fields ORDER BY created_at DESC LIMIT ?", (limit,))
+    rows = [dict(r) for r in cursor.fetchall()]
+    conn.close()
+    return rows
+
+
+def update_field_in_db(field_id: str, updates: dict) -> bool:
+    """Updates an existing field parcel in MySQL (if active) and SQLite. Returns False if not found."""
+    allowed = [
+        "region", "dekad", "latitude", "longitude", "crop_type", "soil_type",
+        "growth_stage", "soil_moisture_pct", "temperature_c", "humidity_pct",
+        "rainfall_mm", "wapor_pcp_mm_day", "wapor_aeti_mm_day",
+        "wapor_npp_gc_m2_day", "crop_critical_sm"
+    ]
+    clean_updates = {k: v for k, v in updates.items() if k in allowed and v is not None}
+    if not clean_updates:
+        return False
+
+    updated_any = False
+    if DB_BACKEND == "mysql":
+        try:
+            conn_m = get_mysql_connection()
+            set_clause_m = ", ".join(f"{k}=%s" for k in clean_updates)
+            vals_m = list(clean_updates.values()) + [field_id]
+            with conn_m.cursor() as cursor_m:
+                cursor_m.execute(f"UPDATE fields SET {set_clause_m} WHERE field_id=%s", vals_m)
+                if cursor_m.rowcount > 0:
+                    updated_any = True
+            conn_m.close()
+        except Exception as err:
+            print(f"[MySQL Update Field Warning] {err}")
+
+    conn = sqlite3.connect(DB_FILE)
+    cursor = conn.cursor()
+    set_clause = ", ".join(f"{k}=?" for k in clean_updates)
+    vals = list(clean_updates.values()) + [field_id]
+    cursor.execute(f"UPDATE fields SET {set_clause} WHERE field_id=?", vals)
+    if cursor.rowcount > 0:
+        updated_any = True
+    conn.commit()
+    conn.close()
+    return updated_any
+
+
+def delete_field_from_db(field_id: str) -> int:
+    """Deletes a field parcel (and cascading predictions) from MySQL and SQLite."""
+    deleted = 0
+    if DB_BACKEND == "mysql":
+        try:
+            conn_m = get_mysql_connection()
+            with conn_m.cursor() as cursor_m:
+                cursor_m.execute("DELETE FROM predictions WHERE field_id=%s", (field_id,))
+                cursor_m.execute("DELETE FROM fields WHERE field_id=%s", (field_id,))
+                deleted = max(deleted, cursor_m.rowcount)
+            conn_m.close()
+        except Exception as err:
+            print(f"[MySQL Delete Field Warning] {err}")
+
+    conn = sqlite3.connect(DB_FILE)
+    cursor = conn.cursor()
+    cursor.execute("PRAGMA foreign_keys = ON")
+    cursor.execute("DELETE FROM predictions WHERE field_id=?", (field_id,))
+    cursor.execute("DELETE FROM fields WHERE field_id=?", (field_id,))
+    deleted = max(deleted, cursor.rowcount)
+    conn.commit()
+    conn.close()
+    return deleted
+
+
+def delete_prediction_by_id(prediction_id: str) -> int:
+    """Deletes a single prediction log by prediction_id from MySQL and SQLite."""
+    deleted = 0
+    if DB_BACKEND == "mysql":
+        try:
+            conn_m = get_mysql_connection()
+            with conn_m.cursor() as cursor_m:
+                cursor_m.execute("DELETE FROM predictions WHERE prediction_id=%s", (prediction_id,))
+                deleted = max(deleted, cursor_m.rowcount)
+            conn_m.close()
+        except Exception as err:
+            print(f"[MySQL Delete Prediction Warning] {err}")
+
+    conn = sqlite3.connect(DB_FILE)
+    cursor = conn.cursor()
+    cursor.execute("DELETE FROM predictions WHERE prediction_id=?", (prediction_id,))
+    deleted = max(deleted, cursor.rowcount)
+    conn.commit()
+    conn.close()
+    return deleted
+
+
 # ==============================================================================
 # 2. LOAD TRAINED MACHINE LEARNING MODEL (.pkl)
 # ==============================================================================
@@ -474,8 +646,42 @@ except Exception as e:
     print(f"[ML Backend Warning] Error unpickling model: {e}")
 
 
+GROWTH_STAGE_WEIGHTS = {
+    "Flowering / Reproductive": 1.20,
+    "Flowering": 1.20,
+    "Pod / Grain Filling": 1.15,
+    "Grain Filling": 1.15,
+    "Vegetative": 1.05,
+    "Seedling / Initial": 1.00,
+    "Seedling": 1.00,
+    "Maturity / Harvest": 0.85,
+    "Maturity": 0.85,
+}
+
+
+def classify_stress(score: float, growth_stage: str = "Vegetative") -> tuple:
+    """Maps continuous stress risk score to exact dataset cutoffs (25 / 45 / 70)."""
+    if score < 25.0:
+        cat = "Low"
+        prio = "Low (Adequate Moisture)"
+        act = f"Optimal moisture levels maintained ({growth_stage} stage); no irrigation needed at present."
+    elif score < 45.0:
+        cat = "Medium"
+        prio = "Moderate (Monitor 3-5 days)"
+        act = f"Monitor soil depletion during {growth_stage} stage; top-up irrigation recommended before next dekad."
+    elif score < 70.0:
+        cat = "High"
+        prio = "High (Within 48h)"
+        act = f"Schedule full irrigation cycle within 48h; {growth_stage} crop approaching critical moisture threshold."
+    else:
+        cat = "Critical"
+        prio = "Critical (Immediate Action Required)"
+        act = f"Trigger emergency irrigation immediately ({growth_stage} stage) to prevent irreversible yield loss."
+    return cat, prio, act
+
+
 # Fallback heuristic prediction if model or scaler is missing
-def compute_agronomic_stress(sm: float, crit_sm: float, temp: float, aeti: float, pcp: float) -> tuple:
+def compute_agronomic_stress(sm: float, crit_sm: float, temp: float, aeti: float, pcp: float, growth_stage: str = "Vegetative") -> tuple:
     """
     Standard FAO Agronomic Water Deficit Equation used as backup.
     """
@@ -484,24 +690,7 @@ def compute_agronomic_stress(sm: float, crit_sm: float, temp: float, aeti: float
     temp_penalty = max(0.0, (temp - 30.0) * 1.5)
     et_penalty = max(0.0, (aeti - pcp) * 4.0)
     score = min(100.0, max(0.0, (deficit * 70.0) + temp_penalty + et_penalty))
-    
-    if score < 25.0:
-        cat = "Low"
-        prio = "Low (Adequate Moisture)"
-        act = "Optimal moisture levels maintained; no irrigation needed at present."
-    elif score < 50.0:
-        cat = "Medium"
-        prio = "Moderate (Monitor 3-5 days)"
-        act = "Monitor soil depletion; top-up irrigation recommended before next dekad."
-    elif score < 75.0:
-        cat = "High"
-        prio = "High (Within 48h)"
-        act = "Schedule full irrigation cycle; crop approaching permanent wilting point."
-    else:
-        cat = "Critical"
-        prio = "Critical (Immediate Action Required)"
-        act = "Trigger emergency irrigation immediately to prevent permanent crop wilting."
-        
+    cat, prio, act = classify_stress(score, growth_stage)
     return score, cat, prio, act
 
 
@@ -510,50 +699,72 @@ def compute_agronomic_stress(sm: float, crit_sm: float, temp: float, aeti: float
 # ==============================================================================
 if FASTAPI_AVAILABLE:
     class PredictionInput(BaseModel):
-        soil_moisture_pct: float = Field(..., example=18.5, description="Root zone soil moisture percentage (0-100%)")
-        temperature_c: float = Field(..., example=34.2, description="Ambient air temperature in Celsius")
-        humidity_pct: float = Field(..., example=55.0, description="Relative atmospheric humidity percentage (0-100%)")
-        rainfall_mm: float = Field(..., example=0.5, description="Local precipitation recorded in mm")
-        wapor_pcp_mm_day: float = Field(..., example=0.05, description="FAO WaPOR Precipitation (mm/day)")
-        wapor_aeti_mm_day: float = Field(..., example=0.45, description="FAO WaPOR Actual Evapotranspiration (mm/day)")
-        wapor_npp_gc_m2_day: float = Field(..., example=2.10, description="FAO WaPOR Net Primary Production (gC/m2/day)")
-        crop_critical_sm: float = Field(..., example=40.0, description="Critical Soil Moisture Threshold for crop (MAD)")
+        soil_moisture_pct: float = Field(..., ge=0.0, le=100.0, example=18.5, description="Root zone soil moisture percentage (0-100%)")
+        temperature_c: float = Field(..., ge=-10.0, le=60.0, example=34.2, description="Ambient air temperature in Celsius (-10 to 60 C)")
+        humidity_pct: float = Field(..., ge=0.0, le=100.0, example=55.0, description="Relative atmospheric humidity percentage (0-100%)")
+        rainfall_mm: float = Field(..., ge=0.0, le=1000.0, example=0.5, description="Local precipitation recorded in mm (>= 0)")
+        wapor_pcp_mm_day: float = Field(..., ge=0.0, le=500.0, example=0.05, description="FAO WaPOR Precipitation (mm/day >= 0)")
+        wapor_aeti_mm_day: float = Field(..., ge=0.0, le=50.0, example=0.45, description="FAO WaPOR Actual Evapotranspiration (mm/day >= 0)")
+        wapor_npp_gc_m2_day: float = Field(..., ge=0.0, le=50.0, example=2.10, description="FAO WaPOR Net Primary Production (gC/m2/day >= 0)")
+        crop_critical_sm: float = Field(..., ge=1.0, le=100.0, example=32.0, description="Critical Soil Moisture Threshold for crop (MAD, 1-100%)")
         # Optional metadata
         field_id: Optional[str] = Field("SIM_PARCEL_01", example="FIELD_0042")
         crop_type: Optional[str] = Field("Cotton", example="Cotton")
         region: Optional[str] = Field("Punjab Basin", example="Punjab Basin")
         growth_stage: Optional[str] = Field("Vegetative", example="Vegetative")
+        save: Optional[bool] = Field(True, description="Whether to persist this prediction to the database")
 
     class PredictionOutput(BaseModel):
         prediction_id: str
         status: str
         field_id: str
         crop_type: str
+        growth_stage: Optional[str] = "Vegetative"
+        stage_multiplier: Optional[float] = 1.05
+        urgency_score: Optional[float] = None
         stress_risk_score: float
         stress_risk_category: str
         irrigation_priority: str
         recommended_action: str
         model_used: str
         r2_score: float
+        saved_to_db: Optional[bool] = True
         timestamp: str
 
     class FieldRecordInput(BaseModel):
-        field_id: str = Field(..., example="FIELD_5001")
-        region: str = Field(..., example="Punjab Basin")
-        dekad: str = Field(..., example="2025-01-D1")
-        latitude: float = Field(..., example=31.8099)
-        longitude: float = Field(..., example=74.9014)
-        crop_type: str = Field(..., example="Cotton")
-        soil_type: str = Field(..., example="Sandy Soil")
-        growth_stage: str = Field(..., example="Seedling / Initial")
-        soil_moisture_pct: float = Field(..., example=21.1)
-        temperature_c: float = Field(..., example=29.0)
-        humidity_pct: float = Field(..., example=59.3)
-        rainfall_mm: float = Field(..., example=0.4)
-        wapor_pcp_mm_day: float = Field(..., example=0.04)
-        wapor_aeti_mm_day: float = Field(..., example=0.73)
-        wapor_npp_gc_m2_day: float = Field(..., example=3.37)
-        crop_critical_sm: float = Field(..., example=32.0)
+        field_id: str = Field(..., min_length=1, max_length=50, example="FIELD_5001")
+        region: str = Field(..., min_length=1, max_length=100, example="Punjab Basin")
+        dekad: str = Field(..., min_length=1, max_length=20, example="2025-01-D1")
+        latitude: float = Field(..., ge=-90.0, le=90.0, example=31.8099)
+        longitude: float = Field(..., ge=-180.0, le=180.0, example=74.9014)
+        crop_type: str = Field(..., min_length=1, max_length=50, example="Cotton")
+        soil_type: str = Field(..., min_length=1, max_length=50, example="Sandy Soil")
+        growth_stage: str = Field(..., min_length=1, max_length=50, example="Seedling / Initial")
+        soil_moisture_pct: float = Field(..., ge=0.0, le=100.0, example=21.1)
+        temperature_c: float = Field(..., ge=-10.0, le=60.0, example=29.0)
+        humidity_pct: float = Field(..., ge=0.0, le=100.0, example=59.3)
+        rainfall_mm: float = Field(..., ge=0.0, le=1000.0, example=0.4)
+        wapor_pcp_mm_day: float = Field(..., ge=0.0, le=500.0, example=0.04)
+        wapor_aeti_mm_day: float = Field(..., ge=0.0, le=50.0, example=0.73)
+        wapor_npp_gc_m2_day: float = Field(..., ge=0.0, le=50.0, example=3.37)
+        crop_critical_sm: float = Field(..., ge=1.0, le=100.0, example=32.0)
+
+    class FieldUpdateInput(BaseModel):
+        region: Optional[str] = Field(None, min_length=1, max_length=100)
+        dekad: Optional[str] = Field(None, min_length=1, max_length=20)
+        latitude: Optional[float] = Field(None, ge=-90.0, le=90.0)
+        longitude: Optional[float] = Field(None, ge=-180.0, le=180.0)
+        crop_type: Optional[str] = Field(None, min_length=1, max_length=50)
+        soil_type: Optional[str] = Field(None, min_length=1, max_length=50)
+        growth_stage: Optional[str] = Field(None, min_length=1, max_length=50)
+        soil_moisture_pct: Optional[float] = Field(None, ge=0.0, le=100.0)
+        temperature_c: Optional[float] = Field(None, ge=-10.0, le=60.0)
+        humidity_pct: Optional[float] = Field(None, ge=0.0, le=100.0)
+        rainfall_mm: Optional[float] = Field(None, ge=0.0, le=1000.0)
+        wapor_pcp_mm_day: Optional[float] = Field(None, ge=0.0, le=500.0)
+        wapor_aeti_mm_day: Optional[float] = Field(None, ge=0.0, le=50.0)
+        wapor_npp_gc_m2_day: Optional[float] = Field(None, ge=0.0, le=50.0)
+        crop_critical_sm: Optional[float] = Field(None, ge=1.0, le=100.0)
 
     class LoginRequest(BaseModel):
         username: str = Field(..., example="FIELD_0001")
@@ -730,18 +941,18 @@ if FASTAPI_AVAILABLE:
                 pass
 
         return {
-            "champion_model": "Decision Tree (Gini & MSE Split Optimization)",
+            "champion_model": "Decision Tree (Deployed for Interpretability & Sub-ms Edge Inference)",
             "features_required": [
                 "soil_moisture_pct", "temperature_c", "humidity_pct", "rainfall_mm",
                 "wapor_pcp_mm_day", "wapor_aeti_mm_day", "wapor_npp_gc_m2_day", "crop_critical_sm"
             ],
             "benchmark_summary": {
-                "Decision Tree": {"R2_Score": 0.9495, "MAE": 3.83, "Accuracy": "86.90%", "Status": "CHAMPION"},
-                "Random Forest": {"R2_Score": 0.9028, "MAE": 5.45, "Accuracy": "75.30%", "Status": "Evaluated"},
+                "Decision Tree": {"Train_R2_Score": 0.9205, "R2_Score": 0.9097, "MAE": 5.20, "RMSE": 6.73, "Accuracy": "86.90%", "Overfitting_Gap": "1.08%", "Status": "DEPLOYED CHAMPION (Rule-Interpretable)"},
+                "Support Vector Regressor (SVR)": {"R2_Score": 0.9408, "MAE": 4.12, "Status": "Evaluated (Highest Raw R2; Black-Box)"},
                 "KNN": {"R2_Score": 0.9231, "MAE": 4.87, "Accuracy": "79.37%", "Status": "Evaluated"},
-                "Support Vector Regressor (SVR)": {"R2_Score": 0.9408, "MAE": 4.12, "Status": "Evaluated"},
-                "Ridge Regression": {"R2_Score": 0.8927, "Status": "Evaluated"},
-                "Linear OLS Regression": {"R2_Score": 0.8928, "Status": "Baseline"}
+                "Random Forest": {"R2_Score": 0.9028, "MAE": 5.45, "Accuracy": "75.30%", "Status": "Evaluated"},
+                "Linear OLS Regression": {"R2_Score": 0.8928, "Status": "Baseline"},
+                "Ridge Regression": {"R2_Score": 0.8927, "Status": "Evaluated"}
             },
             "feature_importance_shap": {
                 "soil_moisture_pct": "71.05% (Primary Stress Driver)",
@@ -749,7 +960,8 @@ if FASTAPI_AVAILABLE:
                 "wapor_aeti_mm_day": "7.34% (Remotely Sensed Evapotranspiration)",
                 "temperature_c": "3.28% (Thermal Stress Factor)"
             },
-            "model_bundle_metrics": "Decision Tree Regressor Pipeline (R2: 0.9495, MAE: 3.83)" if MODEL else "Loaded from .pkl"
+            "model_bundle_metrics": "Decision Tree Regressor Pipeline (Test R2: 0.9097, MAE: 5.20, RMSE: 6.73)" if MODEL else "Loaded from .pkl",
+            "evaluation_report": evaluation_data
         }
 
     # --------------------------------------------------------------------------
@@ -770,72 +982,68 @@ if FASTAPI_AVAILABLE:
             payload.crop_critical_sm
         ]
 
+        growth_stage = payload.growth_stage or "Vegetative"
+        stage_mult = GROWTH_STAGE_WEIGHTS.get(growth_stage, 1.0)
+
         # Use champion scikit-learn Pipeline .pkl model if loaded
         if MODEL is not None:
             try:
                 features_arr = np.array([raw_features])
                 predicted_score = float(MODEL.predict(features_arr)[0])
                 predicted_score = round(max(0.0, min(100.0, predicted_score)), 2)
-                
-                # Derive Risk Category & Irrigation Priority
-                if predicted_score < 25.0:
-                    cat = "Low"
-                    prio = "Low (Adequate Moisture)"
-                    act = "Optimal moisture levels maintained; no irrigation needed at present."
-                elif predicted_score < 50.0:
-                    cat = "Medium"
-                    prio = "Moderate (Monitor 3-5 days)"
-                    act = "Monitor soil depletion; top-up irrigation recommended before next dekad."
-                elif predicted_score < 75.0:
-                    cat = "High"
-                    prio = "High (Within 48h)"
-                    act = "Schedule full irrigation cycle; crop approaching permanent wilting point."
-                else:
-                    cat = "Critical"
-                    prio = "Critical (Immediate Action Required)"
-                    act = "Trigger emergency irrigation immediately to prevent irreversible yield loss."
+                urgency_score = round(min(100.0, predicted_score * stage_mult), 2)
+                cat, prio, act = classify_stress(predicted_score, growth_stage)
                 model_name = "Decision Tree (crop_stress_model.pkl)"
-                r2 = 0.9495
+                r2 = 0.9097
             except Exception as e:
-                # Safe fallback
                 predicted_score, cat, prio, act = compute_agronomic_stress(
                     payload.soil_moisture_pct, payload.crop_critical_sm,
-                    payload.temperature_c, payload.wapor_aeti_mm_day, payload.wapor_pcp_mm_day
+                    payload.temperature_c, payload.wapor_aeti_mm_day, payload.wapor_pcp_mm_day,
+                    growth_stage
                 )
+                urgency_score = round(min(100.0, predicted_score * stage_mult), 2)
                 model_name = f"Agronomic Heuristic (Fallback: {e})"
-                r2 = 0.9495
+                r2 = 0.9097
         else:
             predicted_score, cat, prio, act = compute_agronomic_stress(
                 payload.soil_moisture_pct, payload.crop_critical_sm,
-                payload.temperature_c, payload.wapor_aeti_mm_day, payload.wapor_pcp_mm_day
+                payload.temperature_c, payload.wapor_aeti_mm_day, payload.wapor_pcp_mm_day,
+                growth_stage
             )
+            urgency_score = round(min(100.0, predicted_score * stage_mult), 2)
             model_name = "Agronomic FAO Stress Engine"
-            r2 = 0.9495
+            r2 = 0.9097
 
         now_iso = datetime.datetime.now().isoformat()
-        
+        should_save = True if payload.save is None else bool(payload.save)
+
         result = {
             "prediction_id": pred_id,
             "status": "SUCCESS",
             "field_id": payload.field_id,
             "crop_type": payload.crop_type,
+            "growth_stage": growth_stage,
+            "stage_multiplier": stage_mult,
+            "urgency_score": urgency_score,
             "stress_risk_score": round(predicted_score, 1),
             "stress_risk_category": cat,
             "irrigation_priority": prio,
             "recommended_action": act,
             "model_used": model_name,
             "r2_score": r2,
+            "saved_to_db": False,
             "timestamp": now_iso
         }
 
-        # Automatically log prediction to Database
-        try:
-            db_record = dict(result)
-            db_record["soil_moisture_pct"] = payload.soil_moisture_pct
-            db_record["temperature_c"] = payload.temperature_c
-            save_prediction_to_db(db_record)
-        except Exception as e:
-            print(f"[DB Warning] Could not save prediction log: {e}")
+        if should_save:
+            try:
+                db_record = dict(result)
+                db_record["soil_moisture_pct"] = payload.soil_moisture_pct
+                db_record["temperature_c"] = payload.temperature_c
+                save_prediction_to_db(db_record)
+                result["saved_to_db"] = True
+            except Exception as e:
+                print(f"[DB Warning] Could not save prediction log: {e}")
 
         return result
 
@@ -917,6 +1125,107 @@ if FASTAPI_AVAILABLE:
             "history": logs
         }
 
+    @app.get("/api/saved-fields", summary="Query Saved Farm Fields from SQL Database")
+    def get_saved_fields(limit: int = Query(100, ge=1, le=500)):
+        rows = get_saved_fields_from_db(limit=limit)
+        return {
+            "status": "SUCCESS",
+            "database_backend": DB_BACKEND,
+            "count": len(rows),
+            "fields": rows
+        }
+
+    @app.put("/api/fields/{field_id}", summary="Update an Existing Field Record in Database")
+    def update_field_endpoint(field_id: str, payload: FieldUpdateInput):
+        updates = payload.dict(exclude_unset=True) if hasattr(payload, "dict") else payload.model_dump(exclude_unset=True)
+        if not updates:
+            raise HTTPException(status_code=400, detail="No fields provided for update.")
+        ok = update_field_in_db(field_id, updates)
+        if not ok:
+            raise HTTPException(status_code=404, detail=f"Field '{field_id}' not found in database.")
+        return {
+            "status": "SUCCESS",
+            "message": f"Field '{field_id}' updated in {DB_BACKEND} database.",
+            "field_id": field_id,
+            "updated_fields": list(updates.keys())
+        }
+
+    @app.delete("/api/fields/{field_id}", summary="Delete a Field Record and Cascading Predictions")
+    def delete_field_endpoint(field_id: str):
+        deleted = delete_field_from_db(field_id)
+        if deleted == 0:
+            raise HTTPException(status_code=404, detail=f"Field '{field_id}' not found in database.")
+        return {
+            "status": "SUCCESS",
+            "message": f"Field '{field_id}' and associated predictions deleted.",
+            "deleted_count": deleted
+        }
+
+    @app.get("/api/priority-ranking", summary="Multi-Field Irrigation Priority Ranking with Growth-Stage Sensitivity")
+    def get_priority_ranking(limit: int = Query(25, ge=1, le=200), source: str = Query("auto")):
+        db_fields = get_saved_fields_from_db(limit=limit)
+        candidates = []
+        if source == "database" or (source == "auto" and len(db_fields) > 0):
+            for f in db_fields:
+                f["source"] = "database"
+                candidates.append(f)
+        if source == "dataset" or (source == "auto" and len(candidates) == 0):
+            csv_res = get_monitored_fields(limit=limit)
+            for f in csv_res.get("fields", []):
+                f["source"] = "dataset"
+                candidates.append(f)
+
+        ranked = []
+        for f in candidates:
+            sm = float(f.get("soil_moisture_pct") or 0.0)
+            temp = float(f.get("temperature_c") or 28.0)
+            hum = float(f.get("humidity_pct") or 55.0)
+            rain = float(f.get("rainfall_mm") or 0.0)
+            pcp = float(f.get("wapor_pcp_mm_day") or 0.0)
+            aeti = float(f.get("wapor_aeti_mm_day") or 0.45)
+            npp = float(f.get("wapor_npp_gc_m2_day") or 2.0)
+            crit = float(f.get("crop_critical_sm") or 35.0)
+            stage = f.get("growth_stage") or "Vegetative"
+            mult = GROWTH_STAGE_WEIGHTS.get(stage, 1.0)
+
+            if MODEL is not None:
+                try:
+                    base_score = float(MODEL.predict(np.array([[sm, temp, hum, rain, pcp, aeti, npp, crit]]))[0])
+                    base_score = round(max(0.0, min(100.0, base_score)), 2)
+                except Exception:
+                    base_score, _, _, _ = compute_agronomic_stress(sm, crit, temp, aeti, pcp, stage)
+            else:
+                base_score, _, _, _ = compute_agronomic_stress(sm, crit, temp, aeti, pcp, stage)
+
+            urgency = round(min(100.0, base_score * mult), 2)
+            cat, prio, act = classify_stress(urgency, stage)
+            ranked.append({
+                "field_id": f.get("field_id"),
+                "region": f.get("region", "Monitored Basin"),
+                "crop_type": f.get("crop_type", "Unknown"),
+                "growth_stage": stage,
+                "stage_multiplier": mult,
+                "soil_moisture_pct": sm,
+                "crop_critical_sm": crit,
+                "base_ml_score": round(base_score, 1),
+                "urgency_score": round(urgency, 1),
+                "stress_risk_category": cat,
+                "irrigation_priority": prio,
+                "recommended_action": act,
+                "source": f.get("source", "database")
+            })
+
+        ranked.sort(key=lambda x: x["urgency_score"], reverse=True)
+        for idx, item in enumerate(ranked, start=1):
+            item["rank"] = idx
+
+        return {
+            "status": "SUCCESS",
+            "database_backend": DB_BACKEND,
+            "count": len(ranked),
+            "ranked_fields": ranked
+        }
+
     @app.post("/api/clear-history", summary="Clear All Prediction Logs from Database")
     @app.delete("/api/history", summary="Delete All Prediction Logs from Database")
     def clear_history_endpoint():
@@ -925,6 +1234,17 @@ if FASTAPI_AVAILABLE:
             "status": "SUCCESS",
             "message": f"Cleared {res['deleted_count']} prediction records.",
             **res
+        }
+
+    @app.delete("/api/history/{prediction_id}", summary="Delete a Single Prediction Log by ID")
+    def delete_single_history_endpoint(prediction_id: str):
+        deleted = delete_prediction_by_id(prediction_id)
+        if deleted == 0:
+            raise HTTPException(status_code=404, detail=f"Prediction '{prediction_id}' not found.")
+        return {
+            "status": "SUCCESS",
+            "message": f"Deleted prediction '{prediction_id}'.",
+            "deleted_count": deleted
         }
 
 
@@ -936,10 +1256,6 @@ if __name__ == "__main__":
         import uvicorn
         print("="*75)
         print("  Starting Crop Stress & Irrigation FastAPI Service (Port 8000)")
-        print("--------------------------------------------------------------------------------")
-        print("  Vinay is a gay.")
-        print("  Vinay loves his 7th class gf")
-        print("--------------------------------------------------------------------------------")
         print("  - API Health Check       : http://127.0.0.1:8000/")
         print("  - Interactive Docs (Docs) : http://127.0.0.1:8000/docs")
         print("  - Postman Prediction URL  : http://127.0.0.1:8000/api/predict")

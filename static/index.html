@@ -257,14 +257,27 @@
               <h2 class="card-title">Field Telemetry Parameters</h2>
               <p class="card-subtitle">Adjust root-zone and remote sensing sliders to compute stress</p>
             </div>
-            <select id="simCropSelect" onchange="onCropChanged()" class="form-select">
-              <option value="Cotton" data-crit="35.0">Crop: Cotton (Threshold: 35%)</option>
-              <option value="Wheat" data-crit="32.0">Crop: Wheat (Threshold: 32%)</option>
-              <option value="Sorghum" data-crit="30.0">Crop: Sorghum (Threshold: 30%)</option>
-              <option value="Potato" data-crit="40.0">Crop: Potato (Threshold: 40%)</option>
-              <option value="Tomato" data-crit="38.0">Crop: Tomato (Threshold: 38%)</option>
-              <option value="Rice" data-crit="45.0">Crop: Rice (Threshold: 45%)</option>
-            </select>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <select id="simCropSelect" onchange="onCropChanged()" class="form-select">
+                <option value="Cotton" data-crit="32.0">Crop: Cotton (Threshold: 32%)</option>
+                <option value="Wheat" data-crit="35.0">Crop: Wheat (Threshold: 35%)</option>
+                <option value="Sorghum" data-crit="28.0">Crop: Sorghum (Threshold: 28%)</option>
+                <option value="Potato" data-crit="45.0">Crop: Potato (Threshold: 45%)</option>
+                <option value="Tomato" data-crit="38.0">Crop: Tomato (Threshold: 38%)</option>
+                <option value="Rice (Paddy)" data-crit="60.0">Crop: Rice (Paddy) (Threshold: 60%)</option>
+                <option value="Maize" data-crit="40.0">Crop: Maize (Threshold: 40%)</option>
+                <option value="Soybean" data-crit="36.0">Crop: Soybean (Threshold: 36%)</option>
+                <option value="Sugarcane" data-crit="45.0">Crop: Sugarcane (Threshold: 45%)</option>
+                <option value="Groundnut" data-crit="30.0">Crop: Groundnut (Threshold: 30%)</option>
+              </select>
+              <select id="simGrowthStage" onchange="runLiveInference()" class="form-select">
+                <option value="Vegetative">Stage: Vegetative (×1.05)</option>
+                <option value="Seedling / Initial">Stage: Seedling / Initial (×1.00)</option>
+                <option value="Flowering / Reproductive">Stage: Flowering (×1.20)</option>
+                <option value="Pod / Grain Filling">Stage: Grain Filling (×1.15)</option>
+                <option value="Maturity / Harvest">Stage: Maturity (×0.85)</option>
+              </select>
+            </div>
           </div>
 
           <div class="slider-box">
@@ -357,9 +370,9 @@
           </div>
 
           <div class="provenance-list">
-            <div class="provenance-row"><span>Model Algorithm:</span> <strong style="color:#334155;">Decision Tree (crop_stress_model.pkl)</strong></div>
-            <div class="provenance-row"><span>Evaluation Variance:</span> <strong style="color:#047857;">R² = 0.9495 • 86.9% Accuracy</strong></div>
-            <div class="provenance-row"><span>Relational Storage:</span> <strong id="dbStorageLabel" style="color:#1d4ed8;">SQLite3 Active</strong></div>
+            <div class="provenance-row"><span>Model Algorithm:</span> <strong id="simModelLabel" style="color:#334155;">Decision Tree (crop_stress_model.pkl)</strong></div>
+            <div class="provenance-row"><span>Evaluation Variance:</span> <strong style="color:#047857;">Test R² = 0.9097 • MAE = 5.20 • 86.9% Acc</strong></div>
+            <div class="provenance-row"><span>Relational Storage:</span> <strong id="dbStorageLabel" style="color:#1d4ed8;">SQLite3 / MySQL 8.0</strong></div>
           </div>
         </div>
       </div>
@@ -389,12 +402,12 @@
             </thead>
             <tbody>
               <tr class="tr-champion">
-                <td>🏆 Decision Tree (max_depth=6)</td>
+                <td>🏆 Decision Tree (Deployed for Interpretability)</td>
                 <td style="color:#047857; font-weight:700;">86.90%</td>
-                <td style="color:#047857; font-weight:700;">0.9495</td>
-                <td>3.83</td>
+                <td style="color:#047857; font-weight:700;">0.9097</td>
+                <td>5.20</td>
                 <td>1.08% (Optimal)</td>
-                <td><span class="champion-pill">CHAMPION</span></td>
+                <td><span class="champion-pill">DEPLOYED CHAMPION</span></td>
               </tr>
               <tr>
                 <td>Support Vector Regressor (SVR)</td>
@@ -402,7 +415,7 @@
                 <td>0.9408</td>
                 <td>4.12</td>
                 <td>2.14%</td>
-                <td><span class="badge badge-neutral">Runner-up</span></td>
+                <td><span class="badge badge-neutral">Highest Raw R² (Black-Box)</span></td>
               </tr>
               <tr>
                 <td>K-Nearest Neighbors (KNN, k=7)</td>
@@ -510,9 +523,62 @@
                 <th>Category</th>
                 <th>Irrigation Priority</th>
                 <th>Timestamp</th>
+                <th>Action</th>
               </tr>
             </thead>
             <tbody id="auditTableBody" style="font-family:Consolas, monospace; font-size:11px;"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:16px;">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Multi-Field Irrigation Priority Ranking</h2>
+            <p class="card-subtitle">Live urgency ranking combining <code>crop_stress_model.pkl</code> with phenological growth-stage sensitivity</p>
+          </div>
+          <button onclick="fetchSavedFieldsAndRanking()" class="btn-classic-secondary">
+            <span>📊</span> <span>Refresh Ranking</span>
+          </button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Rank</th>
+                <th>Plot ID</th>
+                <th>Crop</th>
+                <th>Growth Stage</th>
+                <th>Moisture</th>
+                <th>Urgency Score</th>
+                <th>Category</th>
+              </tr>
+            </thead>
+            <tbody id="rankingTableBody" style="font-family:Consolas, monospace; font-size:11px;"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:16px;">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Saved Database Fields (<code>GET /api/saved-fields</code>)</h2>
+            <p class="card-subtitle">Manage persisted plots in the SQL <code>fields</code> table (Edit / Delete)</p>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Plot ID</th>
+                <th>Crop</th>
+                <th>Growth Stage</th>
+                <th>Moisture</th>
+                <th>Critical SM</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="savedFieldsTableBody" style="font-family:Consolas, monospace; font-size:11px;"></tbody>
           </table>
         </div>
       </div>
@@ -568,6 +634,6 @@
     <span id="toastMessage">Action completed successfully</span>
   </div>
 
-  <script src="app.js?v=6"></script>
+  <script src="app.js?v=7"></script>
 </body>
 </html>

@@ -15,9 +15,12 @@
   },
   "regression_comparison": {
     "Decision Tree": {
-      "mae": 3.83,
-      "rmse": 4.98,
-      "r2_score": 0.9495
+      "train_r2_score": 0.9205,
+      "mae": 5.2,
+      "rmse": 6.73,
+      "r2_score": 0.9097,
+      "overfitting_gap": 0.0108,
+      "deployment_rationale": "Deployed champion for agronomic rule interpretability and sub-ms inference (SVR achieves higher raw R2=0.9408 as a black-box)"
     },
     "Random Forest": {
       "mae": 5.45,
