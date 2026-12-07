@@ -941,15 +941,15 @@ if FASTAPI_AVAILABLE:
                 pass
 
         return {
-            "champion_model": "Decision Tree (Deployed for Interpretability & Sub-ms Edge Inference)",
+            "champion_model": "Support Vector Regressor (SVR, C=50.0, RBF Kernel) — Highest R2 & Smooth Live Inference",
             "features_required": [
                 "soil_moisture_pct", "temperature_c", "humidity_pct", "rainfall_mm",
                 "wapor_pcp_mm_day", "wapor_aeti_mm_day", "wapor_npp_gc_m2_day", "crop_critical_sm"
             ],
             "benchmark_summary": {
-                "Decision Tree": {"Train_R2_Score": 0.9205, "R2_Score": 0.9097, "MAE": 5.20, "RMSE": 6.73, "Accuracy": "86.90%", "Overfitting_Gap": "1.08%", "Status": "DEPLOYED CHAMPION (Rule-Interpretable)"},
-                "Support Vector Regressor (SVR)": {"R2_Score": 0.9408, "MAE": 4.12, "Status": "Evaluated (Highest Raw R2; Black-Box)"},
+                "Support Vector Regressor (SVR)": {"R2_Score": 0.9408, "MAE": 4.12, "RMSE": 5.45, "Status": "DEPLOYED CHAMPION (Continuous Smooth Inference)"},
                 "KNN": {"R2_Score": 0.9231, "MAE": 4.87, "Accuracy": "79.37%", "Status": "Evaluated"},
+                "Decision Tree": {"Train_R2_Score": 0.9205, "R2_Score": 0.9097, "MAE": 5.20, "RMSE": 6.73, "Accuracy": "86.90%", "Overfitting_Gap": "1.08%", "Status": "Rule-Interpretable Baseline"},
                 "Random Forest": {"R2_Score": 0.9028, "MAE": 5.45, "Accuracy": "75.30%", "Status": "Evaluated"},
                 "Linear OLS Regression": {"R2_Score": 0.8928, "Status": "Baseline"},
                 "Ridge Regression": {"R2_Score": 0.8927, "Status": "Evaluated"}
@@ -960,7 +960,7 @@ if FASTAPI_AVAILABLE:
                 "wapor_aeti_mm_day": "7.34% (Remotely Sensed Evapotranspiration)",
                 "temperature_c": "3.28% (Thermal Stress Factor)"
             },
-            "model_bundle_metrics": "Decision Tree Regressor Pipeline (Test R2: 0.9097, MAE: 5.20, RMSE: 6.73)" if MODEL else "Loaded from .pkl",
+            "model_bundle_metrics": "SVR (RBF, C=50.0) Pipeline (Test R2: 0.9408, MAE: 4.12, RMSE: 5.45)" if MODEL else "Loaded from .pkl",
             "evaluation_report": evaluation_data
         }
 
@@ -992,9 +992,9 @@ if FASTAPI_AVAILABLE:
                 predicted_score = float(MODEL.predict(features_arr)[0])
                 predicted_score = round(max(0.0, min(100.0, predicted_score)), 2)
                 urgency_score = round(min(100.0, predicted_score * stage_mult), 2)
-                cat, prio, act = classify_stress(predicted_score, growth_stage)
-                model_name = "Decision Tree (crop_stress_model.pkl)"
-                r2 = 0.9097
+                cat, prio, act = classify_stress(urgency_score, growth_stage)
+                model_name = "SVR Champion (crop_stress_model.pkl)"
+                r2 = 0.9408
             except Exception as e:
                 predicted_score, cat, prio, act = compute_agronomic_stress(
                     payload.soil_moisture_pct, payload.crop_critical_sm,
@@ -1003,7 +1003,7 @@ if FASTAPI_AVAILABLE:
                 )
                 urgency_score = round(min(100.0, predicted_score * stage_mult), 2)
                 model_name = f"Agronomic Heuristic (Fallback: {e})"
-                r2 = 0.9097
+                r2 = 0.9408
         else:
             predicted_score, cat, prio, act = compute_agronomic_stress(
                 payload.soil_moisture_pct, payload.crop_critical_sm,
@@ -1012,7 +1012,7 @@ if FASTAPI_AVAILABLE:
             )
             urgency_score = round(min(100.0, predicted_score * stage_mult), 2)
             model_name = "Agronomic FAO Stress Engine"
-            r2 = 0.9097
+            r2 = 0.9408
 
         now_iso = datetime.datetime.now().isoformat()
         should_save = True if payload.save is None else bool(payload.save)

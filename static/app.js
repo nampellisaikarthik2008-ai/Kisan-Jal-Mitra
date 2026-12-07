@@ -164,6 +164,37 @@ function applyPreset(type) {
 let liveInferenceTimer = null;
 let liveInferenceSeq = 0;
 
+const STAGE_MULTIPLIERS = {
+  "Flowering / Reproductive": 1.20,
+  "Pod / Grain Filling": 1.15,
+  "Vegetative": 1.05,
+  "Seedling / Initial": 1.00,
+  "Maturity / Harvest": 0.85
+};
+
+function updateDerivedToggleBox(sm, crit_sm, crop, growth_stage, baseScore, urgencyScore, stageMult) {
+  const boxMargin = document.getElementById('derivedMargin');
+  const boxStage = document.getElementById('derivedStage');
+  const boxScores = document.getElementById('derivedScores');
+  const diff = sm - crit_sm;
+  if (boxMargin) {
+    const sign = diff >= 0 ? "+" : "";
+    const status = diff < 0 ? "Deficit" : "Adequate";
+    boxMargin.innerText = `${crop} MAD ${crit_sm.toFixed(0)}% • Margin: ${sign}${diff.toFixed(1)}% (${status})`;
+    boxMargin.style.color = diff < 0 ? "#b91c1c" : "#047857";
+  }
+  if (boxStage) {
+    boxStage.innerText = `${growth_stage} (×${stageMult.toFixed(2)})`;
+  }
+  if (boxScores) {
+    if (baseScore !== null && urgencyScore !== null) {
+      boxScores.innerText = `Base .pkl: ${baseScore.toFixed(1)} → Urgency: ${urgencyScore.toFixed(1)} / 100`;
+    } else {
+      boxScores.innerText = `Calculating from .pkl...`;
+    }
+  }
+}
+
 function applyPredictionToUI(score, cat, prio, act, modelUsed) {
   const scoreEl = document.getElementById('simScore');
   const barEl = document.getElementById('simBar');
@@ -174,7 +205,7 @@ function applyPredictionToUI(score, cat, prio, act, modelUsed) {
   const modelEl = document.getElementById('simModelLabel');
 
   scoreEl.innerText = score.toFixed(1);
-  barEl.style.width = score + '%';
+  barEl.style.width = Math.min(100, Math.max(0, score)) + '%';
 
   if (score < 25) {
     badgeEl.innerText = (cat || "LOW") + " STRESS";
@@ -220,11 +251,13 @@ function runLiveInference() {
   const crit_sm = parseFloat(select.options[select.selectedIndex].getAttribute('data-crit') || 32.0);
   const stageEl = document.getElementById('simGrowthStage');
   const growth_stage = stageEl ? stageEl.value : "Vegetative";
+  const stageMult = STAGE_MULTIPLIERS[growth_stage] || 1.0;
 
   document.getElementById('label_sm').innerText = sm.toFixed(1) + '%';
   document.getElementById('label_temp').innerText = temp.toFixed(1) + '°C';
   document.getElementById('label_aeti').innerText = aeti.toFixed(2) + ' mm';
   document.getElementById('label_pcp').innerText = pcp.toFixed(2) + ' mm';
+  updateDerivedToggleBox(sm, crit_sm, crop, growth_stage, null, null, stageMult);
 
   const user = getCurrentUser();
   const fieldId = (user && user.assigned_field_id) ? user.assigned_field_id : "SIM_PARCEL_01";
@@ -235,6 +268,7 @@ function runLiveInference() {
     try {
       const res = await fetch('/api/predict', {
         method: 'POST',
+        cache: 'no-store',
         headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
         body: JSON.stringify({
           field_id: fieldId,
@@ -253,8 +287,12 @@ function runLiveInference() {
       });
       if (res.ok && seq === liveInferenceSeq) {
         const data = await res.json();
+        const baseScore = typeof data.stress_risk_score === 'number' ? data.stress_risk_score : 0;
+        const urgency = typeof data.urgency_score === 'number' ? data.urgency_score : baseScore;
+        const mult = typeof data.stage_multiplier === 'number' ? data.stage_multiplier : stageMult;
+        updateDerivedToggleBox(sm, crit_sm, crop, growth_stage, baseScore, urgency, mult);
         applyPredictionToUI(
-          data.stress_risk_score,
+          urgency,
           data.stress_risk_category.toUpperCase(),
           data.irrigation_priority,
           data.recommended_action,
@@ -270,13 +308,15 @@ function runLiveInference() {
     const deficit = Math.max(0, 1.0 - (sm / crit_sm));
     const tempPenalty = Math.max(0, (temp - 30.0) * 1.5);
     const etPenalty = Math.max(0, (aeti - pcp) * 4.0);
-    const score = Math.min(100.0, Math.max(0.0, (deficit * 70.0) + tempPenalty + etPenalty));
+    const baseScore = Math.min(100.0, Math.max(0.0, (deficit * 70.0) + tempPenalty + etPenalty));
+    const urgency = Math.min(100.0, baseScore * stageMult);
+    updateDerivedToggleBox(sm, crit_sm, crop, growth_stage, baseScore, urgency, stageMult);
     let cat = "LOW", prio = "Low (Adequate Moisture)", act = "Optimal moisture maintained.";
-    if (score >= 70) { cat = "CRITICAL"; prio = "Critical (Immediate Action Required)"; act = "Trigger emergency irrigation immediately."; }
-    else if (score >= 45) { cat = "HIGH"; prio = "High (Within 48h)"; act = "Schedule full irrigation cycle within 48h."; }
-    else if (score >= 25) { cat = "MEDIUM"; prio = "Moderate (Monitor 3-5 days)"; act = "Monitor soil depletion; plan top-up irrigation."; }
-    applyPredictionToUI(score, cat, prio, act, "Offline Agronomic Fallback");
-  }, 120);
+    if (urgency >= 70) { cat = "CRITICAL"; prio = "Critical (Immediate Action Required)"; act = "Trigger emergency irrigation immediately."; }
+    else if (urgency >= 45) { cat = "HIGH"; prio = "High (Within 48h)"; act = "Schedule full irrigation cycle within 48h."; }
+    else if (urgency >= 25) { cat = "MEDIUM"; prio = "Moderate (Monitor 3-5 days)"; act = "Monitor soil depletion; plan top-up irrigation."; }
+    applyPredictionToUI(urgency, cat, prio, act, "Offline Agronomic Fallback");
+  }, 50);
 }
 
 async function savePredictionToDatabase() {

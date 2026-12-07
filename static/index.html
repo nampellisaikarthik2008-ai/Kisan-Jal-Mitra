@@ -326,6 +326,15 @@
             </div>
           </div>
 
+          <div id="derivedToggleBox" style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; padding:10px 12px; margin-bottom:12px; font-size:12px;">
+            <div style="font-weight:700; color:#0f172a; margin-bottom:4px;">Live Derived Values (From Sliders &amp; Toggles)</div>
+            <div style="display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap; font-family:Consolas, monospace;">
+              <span id="derivedMargin" style="font-weight:700; color:#b91c1c;">Cotton MAD 32% • Margin: -11.0% (Deficit)</span>
+              <span id="derivedStage" style="color:#0369a1; font-weight:600;">Vegetative (×1.05)</span>
+              <span id="derivedScores" style="font-weight:700; color:#047857;">Base .pkl: -- → Urgency: -- / 100</span>
+            </div>
+          </div>
+
           <div class="sim-actions">
             <button onclick="savePredictionToDatabase()" id="btnSaveDB" class="btn-classic-primary">
               <span>💾</span> <span id="saveBtnText">Save Record to Database</span>
@@ -370,8 +379,8 @@
           </div>
 
           <div class="provenance-list">
-            <div class="provenance-row"><span>Model Algorithm:</span> <strong id="simModelLabel" style="color:#334155;">Decision Tree (crop_stress_model.pkl)</strong></div>
-            <div class="provenance-row"><span>Evaluation Variance:</span> <strong style="color:#047857;">Test R² = 0.9097 • MAE = 5.20 • 86.9% Acc</strong></div>
+            <div class="provenance-row"><span>Model Algorithm:</span> <strong id="simModelLabel" style="color:#334155;">SVR Champion (crop_stress_model.pkl)</strong></div>
+            <div class="provenance-row"><span>Evaluation Variance:</span> <strong style="color:#047857;">Test R² = 0.9408 • MAE = 4.12 • RMSE = 5.45</strong></div>
             <div class="provenance-row"><span>Relational Storage:</span> <strong id="dbStorageLabel" style="color:#1d4ed8;">SQLite3 / MySQL 8.0</strong></div>
           </div>
         </div>
@@ -634,6 +643,6 @@
     <span id="toastMessage">Action completed successfully</span>
   </div>
 
-  <script src="app.js?v=7"></script>
+  <script src="app.js?v=8"></script>
 </body>
 </html>
